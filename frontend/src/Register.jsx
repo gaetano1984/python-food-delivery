@@ -36,10 +36,10 @@ export default function Register(){
         }));
         try{
             const data = z.object({
-                username: z.string().min(1, "Username is required"),
-                password: z.string().min(1, "Password is required"),
-                name: z.string().min(1, "Name is required"),
-                lastname: z.string().min(1, "Last name is required")
+                username: z.string().trim().min(1, "Username obbligatorio").email("Email non valida"),
+                password: z.string().min(1, "Password obbligatoria").regex(/\S/, "Password obbligatoria"),
+                name: z.string().trim().min(1, "Nome obbligatorio").max(255, "Massimo 255 caratteri"),
+                lastname: z.string().trim().min(1, "Cognome obbligatorio").max(255, "Massimo 255 caratteri"),
             }).parse(form); 
             axios.post('/api/user/register', data)
                 .then((success) => {              
@@ -57,31 +57,19 @@ export default function Register(){
             if(e instanceof z.ZodError){
                 e.issues.map((err) => {
                     if(err.path[0]==='username'){
-                        setForm((prev) => ({
-                            ...prev,
-                            'errorUsername': err.message
-                        }))
+                        setForm((prev) => ({ ...prev, errorUsername: prev.errorUsername || err.message }))
                     }
                     
                     if(err.path[0]==='password'){
-                        setForm((prev) => ({
-                            ...prev,
-                            'errorPassword': err.message
-                        }))
+                        setForm((prev) => ({ ...prev, errorPassword: prev.errorPassword || err.message }))
                     }
 
                     if(err.path[0]==='name'){
-                        setForm((prev) => ({
-                            ...prev,
-                            'errorName': err.message
-                        }))
+                        setForm((prev) => ({ ...prev, errorName: prev.errorName || err.message }))
                     }
 
                     if(err.path[0]==='lastname'){
-                        setForm((prev) => ({
-                            ...prev,
-                            'errorLastname': err.message
-                        }))
+                        setForm((prev) => ({ ...prev, errorLastname: prev.errorLastname || err.message }))
                     }
                 });
             }

@@ -1,7 +1,8 @@
 import os
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel, Field
+from typing import Annotated
+from pydantic import BaseModel, Field, EmailStr, StringConstraints
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 import bcrypt
@@ -36,11 +37,13 @@ class Login(BaseModel):
     username: str 
     password: str
 
+NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
 class Register(BaseModel):
-    username: str = Field(min_length=1)
-    password: str = Field(min_length=1)
-    name: str = Field(min_length=1)
-    lastname: str = Field(min_length=1)
+    username: EmailStr
+    password: str = Field(min_length=1, pattern=r"\S")
+    name: NonBlankStr = Field(max_length=255)
+    lastname: NonBlankStr = Field(max_length=255)
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -180,7 +183,7 @@ def restaurant_menu(id: int, db: Session = Depends(get_db)):
         lista[d.category_id]['dishes'].append({
             'id': d.id
             ,'name': d.name
-            ,'price': d.price
+            ,'price': str(d.price)
             ,'price_id': d.price_id
         })
 
