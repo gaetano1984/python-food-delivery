@@ -1,0 +1,86 @@
+---
+name: e2e-api
+description: check del flusso software dalla registrazione all'acquisto, solo via api
+---
+# Dall'iscrizione all'acquisto
+  - Questa skill dovrà simulare il processo di acquisto di un utente, dalla registrazione al 
+sito, fino alla creazione della sessione di pagamento su Stripe.
+  - in ogni caso, se devi creare utenze, usa mail che corrispondano al pattern `e2e_<timestamp>@test.it`;
+  - alla fine dei test, dovrai cancellare queste utenze insieme ai loro token e ordini dal db
+  - la baseurl delle varie api è `http://127.0.0.1/api/`
+
+## Register
+- la rotta POST /user/register è quella che si occupa di registrare un utente a sistema
+  - il body della request è composto da 4 campi: 
+    - username: formato email
+    - password: stringa di almeno un carattere che non è uno spazio
+    - name: stringa non vuota di massimo 255 caratteri
+    - lastname: stringa non vuota di massimo 255 caratteri
+  
+### Possibili esiti
+  - se i dati passano la validazione, viene creato un utente sul database e si risponde con http 200; la response sarà ` {"ok": "Utente registrato correttamente"}`
+  - se la validazione dei dati fallisce, restituisce 422; 
+  - nel caso la mail fosse già presente risponde con 409
+
+## Login
+- la rotta POST /user/login è quella che si occupa di controllare le credenziali di un utente su db e, se presenti, creare un token sanctum da usare nelle successive chiamate API
+  - il body della request è composto da 2 campi:
+    - username
+    - password
+- nel caso in cui la login abbia esito positivo, il token che riceviamo nella response dovrà essere usato nell'header Authorization di tutte le successive chiamate, esempio: `Authorization: Bearer <token>`
+### Possibili esiti
+  - se le credenziali sono corrette, viene creato un token, salvato nella tabella personal_access_tokens e restituisce una response del tipo {"token": "<id_numerico>|<48 caratteri>"}; viene restituito un 200
+  - se manca uno dei campi, viene restituito un errore 422
+  - se la mail non esiste o la password è sbagliata, viene restituita un errore 401
+
+## Lista ristoranti
+- la rotta GET /restaurants/list, autorizzata col token ottenuto in precedenza, restituisce l'elenco di ristoranti presenti a sistema, ognuno identificato dal proprio id. 
+### Possibili esiti
+- La risposta è del tipo `{"restaurants": [{"id", "type", "name", "address"}]}` con code 200.
+- se nella response ci sono ristoranti, andrà preso l'id di un ristorante da usare nelle chiamate successive; se vuota fermarsi qui, in quanto bisogna fare la config dei dati lato filament
+- nel caso in cui non si usi alcun token o venga usato un token non valido, l'api risponderà con un code 401
+
+## Menu ristorante
+- la rotta GET /restaurants/{id}/menu, autorizzata col solito token già usato in precedenza, restituisce l'elenco dei piatti offerti dal ristorante, raggruppati per categoria
+### Possibili esiti
+- l'api, se il ristorante non esiste, risponde con un 404, oppure con 422 se l'id non è un numero
+- se il ristorante esiste e il token è valido, l'api risponde con 200 e un oggetto del seguente tipo (i valori sono solo un esempio preso dal DB: controlla le chiavi e i tipi, non i valori; in particolare `price` deve essere una stringa, es. `"8.00"`, non un numero)
+```
+{
+  "menu": [
+    {
+      "id": 1,
+      "category": "pizza",
+      "dishes": [
+        {"id": 2, "name": "margherita", "price": "8.00", "price_id": "price_1UcvxnK8R2GXUoWqNsKmE13D"}
+      ]
+    }
+  ],
+  "restaurant": {
+    "name": "chez Gae",
+    "type": "pizzeria",
+    "address": "via don minzoni 6",
+    "city": "Cesano Boscone",
+    "CAP": "20090"
+  }
+}
+```
+- se il ristorante non ha piatti, la chiave "menu" è un array vuoto; altrimenti contiene tutti i piatti collegati al ristorante
+- se il menu è vuoto, riprova con gli id degli altri ristoranti della lista, finché non ne trovi uno con almeno un piatto; se nessun ristorante ha piatti fermati qui, perché bisogna configurare i dati lato filament
+- dai piatti del menu trovato andranno presi i `price_id` da usare nel carrello dell'ordine
+- se l'api viene contattata senza token o con un token non valido, risponde con 401
+
+## Creazione ordine
+- la rotta POST /order/place, autorizzata dal solito token, è quella che riceve i dati dei piatti da ordinare e contatta le api di Stripe per creare la sessione di pagamento
+- il body della request è il seguente
+```
+{
+  "cart": [
+    {"price_id": "price_1UcvxnK8R2GXUoWqNsKmE13D", "quantity": 2}
+  ],
+  "restaurant_id": 1
+}
+```
+- se Stripe crea correttamente l'ordine, risponde con una una url a cui fare redirect per completare il pagamento
+- utilizzare dati fittizi nella pagina di pagamento
+- se il pagamento ha buon esito, si viene rediretti alla pagina /payments/OK del nostro applicativo
