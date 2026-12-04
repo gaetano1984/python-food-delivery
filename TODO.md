@@ -11,7 +11,7 @@
 - [x] `place_order`: chiamata Stripe e redirect funzionanti
 - [x] `place_order`: manca `db.commit()` dopo l'insert, gli ordini non vengono salvati in `orders`
 - [x] `place_order`: chiave Stripe spostata in `.env` (radice) come `STRIPE_SECRET_KEY`
-- [ ] Rigenerare la chiave Stripe (quella vecchia è stata nel codice e in chat)
+- [x] Rigenerare la chiave Stripe (quella vecchia è stata nel codice e in chat)
 - [x] `.env` nel `.gitignore` al momento del `git init`
 - [x] `place_order`: togliere `dependencies=[Depends(check_token)]` dal decoratore (`check_token` gira due volte)
 - [x] `place_order`: `success_url`/`cancel_url` da env (`STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`)
