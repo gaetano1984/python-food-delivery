@@ -42,6 +42,12 @@ docker compose exec filament php artisan migrate
 - Ricostruisci un'immagine (`--build`) solo se cambiano le dipendenze (`pyproject.toml`/`uv.lock`, `package.json`, `composer.json`).
 - Le dipendenze Python si aggiungono con `uv add <pkg>` in `backend/`, mai nel `Dockerfile`.
 - Credenziali MySQL: `fooddelivery`/`fooddelivery` su `localhost:3306`.
+- Il pre-commit in `.githooks/` controlla la sintassi di `.py` e `.php`. Va attivato una volta per ogni clone: `git config core.hooksPath .githooks`.
+
+## Dati di test
+
+- Le utenze di test usano email del tipo `e2e_<timestamp>@test.it`.
+- Alla fine dei test cancella dal DB le utenze create, insieme ai loro token e ordini.
 
 ## Autenticazione
 

@@ -1,0 +1,40 @@
+#!/bin/sh
+# Controlla la sintassi dei file .py e .php in commit, dentro i container.
+# Legge la versione in stage, non quella su disco, e non esegue i file.
+# Se un container è spento avvisa e lascia passare il commit.
+
+attivi=$(docker compose ps --status running --services 2>/dev/null)
+errori=0
+
+in_stage() {
+  git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -- "$1"
+}
+
+attivo() {
+  printf '%s\n' "$attivi" | grep -qx "$1" && return 0
+  echo "ATTENZIONE: container '$1' spento, sintassi $2 non controllata" >&2
+  return 1
+}
+
+IFS='
+'
+
+file_py=$(in_stage '*.py')
+if [ -n "$file_py" ] && attivo api Python; then
+  for f in $file_py; do
+    git show ":$f" | docker compose exec -T api uv run python -c \
+      'import sys; compile(sys.stdin.buffer.read(), sys.argv[1], "exec")' "$f" >&2 ||
+      { echo "Errore in $f" >&2; errori=1; }
+  done
+fi
+
+file_php=$(in_stage '*.php')
+if [ -n "$file_php" ] && attivo filament PHP; then
+  for f in $file_php; do
+    git show ":$f" | docker compose exec -T filament php -l >&2 ||
+      { echo "Errore in $f" >&2; errori=1; }
+  done
+fi
+
+[ "$errori" -eq 0 ] || echo "Commit bloccato: correggi gli errori di sintassi" >&2
+exit "$errori"

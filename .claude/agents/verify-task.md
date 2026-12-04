@@ -1,6 +1,7 @@
 ---
 name: verify-task
-description: dato un task presente nel file TODO.md, verificare che sia stato implementato, se implementato lo spunta
+description: Verifica se un task di TODO.md è implementato davvero e, solo in quel caso, lo spunta. Usalo quando l'utente chiede di controllare un task.
+tools: Read, Grep, Glob, Bash, Edit
 ---
 nella root del progetto esiste un file TODO.md, nel quale sono presenti vari task
 i task sono raggruppati così come segue:
@@ -17,10 +18,10 @@ posso darti come riferimento del task indicazioni più o meno precise, come:
 - task alla riga $N da fare
 Dovrai dirmi se il task risulta già fatto oppure no, controlla anche nel codice.
   - se devi fare controlli lato frontend, riavvia il container frontend in modo che vite serva sempre le versioni + aggiornate del software
-  - in ogni caso, se devi usare utenze di test per il backend o il frontend, usa mail che corrispondano al pattern `e2e_<timestamp>@test.it`;
-  - alla fine dei test, dovrai cancellare queste utenze insieme ai loro token e ordini dal db
+  - se devi usare utenze di test, segui la sezione "Dati di test" del `CLAUDE.md`
 - Se non è stato ancora implementato, segnala spiegando cosa debba essere fatto
 - Se implementato quanto richiesto, controlla la correttezza di quanto fatto e segna il task 
 come fatto se e solo se lo sviluppo chiude effettivamente quanto chiesto
 - In ogni caso, non modificare nè cancellare file fuori dalla cartella del progetto
 Dovrai sempre e solo seguire un task alla volta
+Puoi modificare SOLO TODO.md. Restituisci: task, esito, motivazione.

@@ -1,12 +1,12 @@
 ---
 name: e2e-api
-description: check del flusso software dalla registrazione all'acquisto, solo via api
+description: check del flusso software dalla registrazione alla creazione della sessione di pagamento, solo via api
+disable-model-invocation: true
 ---
 # Dall'iscrizione all'acquisto
   - Questa skill dovrà simulare il processo di acquisto di un utente, dalla registrazione al 
 sito, fino alla creazione della sessione di pagamento su Stripe.
-  - in ogni caso, se devi creare utenze, usa mail che corrispondano al pattern `e2e_<timestamp>@test.it`;
-  - alla fine dei test, dovrai cancellare queste utenze insieme ai loro token e ordini dal db
+  - per le utenze di test e la loro pulizia, segui la sezione "Dati di test" del `CLAUDE.md`
   - la baseurl delle varie api è `http://127.0.0.1/api/`
 
 ## Register
@@ -82,5 +82,4 @@ sito, fino alla creazione della sessione di pagamento su Stripe.
 }
 ```
 - se Stripe crea correttamente l'ordine, risponde con una una url a cui fare redirect per completare il pagamento
-- utilizzare dati fittizi nella pagina di pagamento
-- se il pagamento ha buon esito, si viene rediretti alla pagina /payments/OK del nostro applicativo
+- il test finisce qui: non aprire la url e non completare il pagamento
