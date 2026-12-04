@@ -15,6 +15,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <CartProvider>
         <Routes>
+          <Route path="/" element={<RestaurantList /> } />
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
           <Route path="/restaurants/list" element={<RestaurantList /> } />

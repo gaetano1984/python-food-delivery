@@ -61,7 +61,7 @@
 - [x] Register.jsx: nel `catch` zod mostrare il primo errore per campo (scrivere `errorX` solo se ancora vuoto), oggi con username vuoto compare "Email non valida" invece di "Username obbligatorio"
 - [x] Chiamate protette tramite src/api.js (interceptor token + 401 → /login)
 - [x] RestaurantList.jsx e [id].jsx: togliere `import axios` (non più usato)
-- [ ] Rotta `/` mancante (priorità 4)
+- [x] Rotta `/` mancante (priorità 4)
 - [ ] I miei ordini (priorità 3): pagina con lo storico degli ordini
 - [ ] Sessione (priorità 4): pulsante logout (cancella token e carrello)
 - [ ] Sessione (priorità 4): rotte protette, senza token → `/login` prima della chiamata
