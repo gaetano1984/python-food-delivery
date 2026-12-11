@@ -15,6 +15,8 @@ risponde con il messaggio
  {'ok': 'Utente registrato correttamente'}
 ```
 
+Sotto il pulsante c'è il link "Hai già un account? Accedi" verso `/login` (`<Link>` di react-router).
+
 ## Login
 deve sfruttare le api esposte dal backend
 troverai una rotta `POST /api/user/login` che accetta come body 
@@ -31,6 +33,8 @@ l'api di login, se avvenuta con successo, restituisce un json di questo tipo
 il contenuto della chiave `token` viene salvato nel sessionStorage per essere usato nelle chiamate verso le api del backend
 
 in caso di login fallito, l'api risponderà con un 401 (o comunque un http code diverso da 200), compare un alert contenente un errore
+
+Sotto il pulsante c'è il link "Non hai un account? Registrati" verso `/register` (`<Link>` di react-router).
 
 ## Lista Ristoranti
 nel backend c'è la rotta `GET /api/restaurants/list`, la quale restituisce la lista 

@@ -3,7 +3,7 @@ import Button from "./Components/Button";
 import FormGroup from "./Components/FormGroup";
 import {z} from "zod";
 import axios from "axios";
-import {useNavigate} from 'react-router-dom';
+import {useNavigate, Link} from 'react-router-dom';
 
 //class Login extends Component{
 export default function Register(){
@@ -91,6 +91,9 @@ export default function Register(){
                             <div className="flex items-center gap-4 gap-">
                                 <Button className="bg-blue-400 text-white p-4 pt-2 pb-2 rounded-4xl w-32 m-auto" text="Register" onClick={register}/>
                             </div>
+                            <p className="mt-4 text-center text-sm text-gray-600">
+                                Hai già un account? <Link to="/login" className="font-semibold text-blue-500 hover:underline">Accedi</Link>
+                            </p>
                         </div>
                     </div>                    
                 </div>
