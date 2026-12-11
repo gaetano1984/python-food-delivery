@@ -4,7 +4,7 @@ services:
     container_name: fooddelivery_db
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: fooddelivery
+      MYSQL_DATABASE: filament
       MYSQL_USER: fooddelivery
       MYSQL_PASSWORD: fooddelivery
       MYSQL_ROOT_PASSWORD: root
@@ -76,10 +76,7 @@ services:
         condition: service_healthy
     ports:
       - "8001:8001"
-    command: >
-      sh -c "if [ -f artisan ]; then
-      php artisan serve --host=0.0.0.0 --port=8001;
-      else echo 'Progetto Laravel non ancora creato' && tail -f /dev/null; fi"
+    command: sh docker-entrypoint.sh
 
 volumes:
   db_data:
