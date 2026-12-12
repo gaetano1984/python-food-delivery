@@ -1,6 +1,6 @@
 import React, { useState, Component } from "react";
-import Button from "./Components/Button";
-import FormGroup from "./Components/FormGroup";
+import Button from "../../Components/Button";
+import FormGroup from "../../Components/FormGroup";
 import {z} from "zod";
 import axios from "axios";
 import {useNavigate, Link} from 'react-router-dom';

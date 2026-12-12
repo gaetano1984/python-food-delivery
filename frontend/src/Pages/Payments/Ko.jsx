@@ -6,7 +6,7 @@ export default function Ko(){
             <div className="flex items-center justify-center h-screen">
                 <div className="w-full max-w-sm border border-gray-300 rounded-lg">
                     <div className="bg-blue-300 p-2 text-center font-semibold">
-                        Success!
+                        Errore!
                     </div>
                     <div className="grid grid-cols-1 gap-4 p-2">
                         Si è verificato un errore nel pagamento.<br/>

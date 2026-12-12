@@ -95,10 +95,10 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [ ] Sessione (priorità 4): rotte protette, senza token → `/login` prima della chiamata
 - [ ] Ingredienti rimovibili (priorità 6): nel dettaglio piatto togliere gli ingredienti con `is_removerable`
 - [ ] Più avanti: ricerca e filtri nella lista ristoranti (tipo, città)
-- [ ] Pagine (passo 1): `Login.jsx` e `Register.jsx` in `Pages/Auth/`
-- [ ] Pagine (passo 1): `RestaurantList.jsx` in `Pages/Restaurants/`; `[id].jsx` nella stessa cartella, rinominato `RestaurantDetail.jsx`
-- [ ] Pagine (passo 1): `Ok.jsx` e `KO.jsx` (rinominato `Ko.jsx`) in `Pages/Payments/`
-- [ ] Pagine (passo 1): import relativi corretti nei file spostati (`../../Components/...`, `../../context/...`, `../../api`) e in `main.jsx`; poi riavviare il container `frontend` e provare tutte le rotte
+- [x] Pagine (passo 1): `Login.jsx` e `Register.jsx` in `Pages/Auth/`
+- [x] Pagine (passo 1): `RestaurantList.jsx` in `Pages/Restaurants/`; `[id].jsx` nella stessa cartella
+- [x] Pagine (passo 1): `Ok.jsx` e `KO.jsx` (rinominato `Ko.jsx`) in `Pages/Payments/`
+- [x] Pagine (passo 1): import relativi corretti nei file spostati (`../../Components/...`, `../../context/...`, `../../api`) e in `main.jsx`; poi riavviare il container `frontend` e provare tutte le rotte
 - [ ] Pagine (passo 1): `Layouts/MainLayout.jsx` importa `Header` e `Footer`, che non esistono: completarlo o cancellarlo
 - [ ] Assistente AI (passo 3): nel dettaglio ristorante, campo di testo sopra il menu con proposta (piatti, quantità, motivo, totale), stato di caricamento ed errore
 - [ ] Assistente AI (passo 3): pulsante "Aggiungi al carrello" che usa `CartContext`

@@ -1,12 +1,12 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import Register from './Register.jsx' // Importa il tuo vecchio componente
-import Login from './Login.jsx' // Importa il tuo vecchio componente
-import RestaurantList from './RestaurantList.jsx' // Importa il tuo vecchio componente
-import Restaurant from './[id].jsx' // Importa il tuo vecchio componente
-import Ok from './Ok.jsx'
-import Ko from './KO.jsx'
+import Register from './Pages/Auth/Register.jsx' // Importa il tuo vecchio componente
+import Login from './Pages/Auth/Login.jsx' // Importa il tuo vecchio componente
+import RestaurantList from './Pages/Restaurants/RestaurantList.jsx' // Importa il tuo vecchio componente
+import Restaurant from './Pages/Restaurants/[id].jsx' // Importa il tuo vecchio componente
+import Ok from './Pages/Payments/Ok.jsx'
+import Ko from './Pages/Payments/Ko.jsx'
 import './app.css';
 import { CartProvider } from './context/CartContext.jsx';
 

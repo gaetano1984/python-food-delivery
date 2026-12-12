@@ -1,9 +1,9 @@
 import React, { useState, useEffect, Component } from "react";
-import Button from "./Components/Button";
-import FormGroup from "./Components/FormGroup";
+import Button from "../../Components/Button";
+import FormGroup from "../../Components/FormGroup";
 import {z} from "zod";
 import {useNavigate} from 'react-router-dom';
-import api from './api';
+import api from '../../api';
 
 export default function RestaurantList(){
     const navigate = useNavigate();

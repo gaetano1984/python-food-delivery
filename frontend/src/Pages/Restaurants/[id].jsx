@@ -1,9 +1,9 @@
 import { useState, useEffect, useContext } from "react";
-import { CartContext } from "./context/CartContext";
-import Button from "./Components/Button";
-import Menu from "./Pages/Restaurants/Menu";
+import { CartContext } from "../../context/CartContext";
+import Button from "../../Components/Button";
+import Menu from "./Menu";
 import {useParams} from "react-router-dom";
-import api from './api';
+import api from '../../api';
 
 export default function Restaurant(){
     const {id} = useParams();
