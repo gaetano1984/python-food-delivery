@@ -36,7 +36,7 @@
 - [ ] Filament (priorità 5): risorsa Ordini con lista, filtro per stato, azione "segna come consegnato"
 - [ ] Filament (priorità 5): widget dashboard con ordini e incasso del giorno
 - [ ] Filament (più avanti): upload delle immagini di piatti e ristoranti (poi su S3)
-- [ ] Pulizia (passo 1): cancellare `backend/__main.py` e i riferimenti in `CLAUDE.md` e `backend/CLAUDE.md`
+- [x] Pulizia (passo 1): cancellare `backend/__main.py` e i riferimenti in `CLAUDE.md` e `backend/CLAUDE.md`
 - [ ] Dati demo (passo 2): `DemoSeeder` Laravel con 2-3 ristoranti e 10-15 piatti con descrizione, categoria e ingredienti (`is_allergen`/`allergen_type` compilati), collegati ai ristoranti; rilanciabile senza creare doppioni
 - [ ] Dati demo (passo 2): il seeder crea prodotto e prezzo su Stripe (`stripe_id`, `price_id`) se c'è `STRIPE_SECRET`: oggi lo fa solo `CreateDish::afterCreate`, che con un seeder non scatta
 - [ ] Assistente AI (passo 3): `uv add anthropic` e immagine `api` ricostruita

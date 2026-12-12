@@ -80,4 +80,3 @@ I nomi sono irregolari, quindi controlla la migration prima di scrivere una quer
 ## Problemi noti
 
 - `backend/pyproject.toml` richiede Python `>=3.14`, mentre il `Dockerfile` parte da `python:3.12-slim`. Funziona perché `uv` scarica Python da solo.
-- `backend/__main.py` è un porting di riferimento **non eseguito**: uvicorn parte da `main.py`, che importa solo `routers/`, e nessun modulo importa `__main.py`.

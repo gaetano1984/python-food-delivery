@@ -15,7 +15,6 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 | `routers/user.py` | `POST /user/register`, `POST /user/login` |
 | `routers/restaurants.py` | `GET /restaurants/list`, `GET /restaurants/{id}/menu` |
 | `routers/order.py` | `POST /order/place` (qui andrà anche il webhook Stripe) |
-| `__main.py` | Porting completo di riferimento, **non eseguito**. Contiene implementazioni già pronte da cui copiare. |
 
 - Le rotte si dichiarano **senza** `/api`: nginx toglie il prefisso. `FastAPI()` va creato senza `root_path`.
 
