@@ -37,6 +37,21 @@
 - [ ] Filament (priorità 5): widget dashboard con ordini e incasso del giorno
 - [ ] Filament (più avanti): upload delle immagini di piatti e ristoranti (poi su S3)
 
+## Refactor backend (main.py in moduli)
+Solo spostamento di codice: risposte e codici HTTP devono restare identici.
+- [ ] Smoke test di riferimento sulle API (curl) prima di toccare il codice
+- [x] `db.py`: `DATABASE_URL`, `engine`, `SessionLocal`, `get_db`
+- [x] `schemas.py`: `Login`, `Register`, `CartItem`, `PlaceOrder`
+- [x] `auth.py`: `bearer` e `check_token`
+- [ ] `auth.py`: hash/verifica password (`$2y$` ↔ `$2b$`) ed emissione token Sanctum, oggi dentro `register`/`login` in `main.py`
+- [x] `routers/user.py`: `POST /user/register`, `POST /user/login`
+- [x] `routers/restaurants.py`: `GET /restaurants/list`, `GET /restaurants/{id}/menu`
+- [x] `routers/order.py`: `POST /order/place` (poi anche il webhook Stripe)
+- [x] `main.py`: solo creazione dell'app e `include_router`
+- [ ] Stesso smoke test: risposte identiche; `/docs` con le rotte raggruppate per tag
+- [x] `backend/CLAUDE.md`: sezioni Struttura e Regole aggiornate (`APIRouter` al posto di `@app`)
+- [x] `/e2e-api` completo (lo lancia l'utente)
+
 ## Frontend (React)
 - [x] `[id].jsx`: leggere le info del ristorante dalla risposta di /menu (stato `props`)
 - [x] `[id].jsx`: rinominare lo stato `props` in `restaurant` (init `null`, un solo `{restaurant && ...}`)

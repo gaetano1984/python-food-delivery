@@ -4,8 +4,20 @@ API FastAPI usata dal frontend. È un porting delle API Laravel (`filament/app/H
 
 ## Struttura
 
-- `main.py`: l'unico file caricato (`uvicorn main:app --reload`).
-- `__main.py`: porting completo di riferimento, **non eseguito**. Contiene implementazioni già pronte da cui copiare.
+uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella di lavoro: i moduli si importano in modo assoluto dalla radice di `backend/` (`from db import get_db`, `from routers.user import router`).
+
+| File | Contenuto |
+|---|---|
+| `main.py` | Solo `app = FastAPI()` e un `app.include_router(...)` per ogni router. Nessuna rotta, nessuna logica. |
+| `db.py` | `DATABASE_URL` (da env), `engine`, `SessionLocal`, dipendenza `get_db` |
+| `schemas.py` | Modelli Pydantic dei body: `Login`, `Register` (con `NonBlankStr`), `CartItem`, `PlaceOrder` |
+| `auth.py` | `bearer` (`HTTPBearer`) e la dipendenza `check_token` |
+| `routers/user.py` | `POST /user/register`, `POST /user/login` |
+| `routers/restaurants.py` | `GET /restaurants/list`, `GET /restaurants/{id}/menu` |
+| `routers/order.py` | `POST /order/place` (qui andrà anche il webhook Stripe) |
+| `__main.py` | Porting completo di riferimento, **non eseguito**. Contiene implementazioni già pronte da cui copiare. |
+
+- Hash/verifica password (`$2y$` ↔ `$2b$`) ed emissione del token Sanctum sono ancora dentro `register`/`login` in `routers/user.py`; la destinazione prevista è `auth.py` (vedi TODO.md).
 - Le rotte si dichiarano **senza** `/api`: nginx toglie il prefisso. `FastAPI()` va creato senza `root_path`.
 
 ## API (contratti)
@@ -28,23 +40,31 @@ Errori:
 
 ## Regole
 
+- **Rotte nei router, mai in `main.py`**: ogni file in `routers/` crea `router = APIRouter()` e decora le rotte con `@router.get`/`@router.post` (in un router `app` non esiste). Il path nel decoratore è completo (`'/user/login'`), come prima con `@app`.
+  - Una rotta nuova va nel router del suo dominio.
+  - Un dominio nuovo è un nuovo file in `routers/` più, in `main.py`, l'import con alias (`from routers.x import router as router_x`) e `app.include_router(router_x)`. L'alias serve perché ogni modulo chiama la sua variabile `router`: senza, il secondo import sovrascrive il primo senza errori.
+- **Ogni modulo importa ciò che usa, dalla sua origine**: `Session` da `sqlalchemy.orm`, `text` da `sqlalchemy`, `json` dalla libreria standard, `StripeClient` da `stripe`. Non riprendere nomi passati per un altro modulo (`from db import Session`): si rompe appena quel modulo toglie l'import.
 - **Endpoint con `def`, non `async def`**: la sessione SQLAlchemy è sincrona e dentro `async def` bloccherebbe il server.
 - **DB**: usa la dipendenza `db: Session = Depends(get_db)`. Le query si scrivono SQL con `text()` e **parametri con nome** (`:id` più un dict, mai f-string).
   - Per leggere i risultati: `.mappings().all()` per una lista di dict, `.first()` per una riga sola.
   - Dopo INSERT/UPDATE serve `db.commit()` (la sessione ha `autocommit=False`).
   - Non usare `select *` nelle JOIN: più tabelle hanno `id`/`created_at`, quindi elenca le colonne.
 - **Auth**: `check_token` è una dipendenza, l'equivalente di `auth:sanctum`.
-  - Se ti serve solo bloccare la rotta: `@app.get(..., dependencies=[Depends(check_token)])`.
+  - Si importa con `from auth import check_token`.
+  - Se ti serve solo bloccare la rotta: `@router.get(..., dependencies=[Depends(check_token)])`.
   - Se ti serve l'utente: `user_id: int = Depends(check_token)` come parametro.
   - Per bloccare la richiesta deve **sollevare** `HTTPException(401)`. Il valore restituito non blocca niente.
-- **Body**: un modello Pydantic per ogni body. Le liste annidate richiedono un modello per l'elemento (es. `CartItem` dentro `PlaceOrder.cart`). Usa `Field(ge=1)` e `Field(min_length=1)` per le validazioni.
+- **Body**: un modello Pydantic per ogni body, in `schemas.py`. Le liste annidate richiedono un modello per l'elemento (es. `CartItem` dentro `PlaceOrder.cart`). Usa `Field(ge=1)` e `Field(min_length=1)` per le validazioni.
 - **Formato come Laravel**: i `decimal` vanno restituiti come stringa (`str(d.price)` → `"7.00"`). Dove Laravel usa `array_values`, restituisci `list(d.values())`.
 - **Configurazione** solo da env (`DATABASE_URL`, `STRIPE_SECRET_KEY`, `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `FRONTEND_URL`), passate da `docker-compose.yaml`.
 - Non nominare variabili come i tipi predefiniti (`list`, `id`, `dict`), che li nascondono.
 
 ## Errori ricorrenti
 
-- Un percorso senza `/` iniziale (`@app.get('health')`) dà 404.
+- Un percorso senza `/` iniziale (`@router.get('health')`) dà 404.
+- `include_router` è un metodo da chiamare, non un decoratore: `app.include_router(router_x)`, dopo `app = FastAPI()`. Con `@app.include_router` sopra una funzione, FastAPI riceve la funzione al posto del router (`AttributeError: ... '_contains_router'`). Il metodo si chiama `include_router`, non `include`.
+- `from routers.x import nome` richiede che `nome` esista in `routers/x.py`: per un nome diverso si usa `as` (`ImportError: cannot import name ...`).
+- Un modulo senza i suoi import fa cadere tutta l'API al reload (`NameError`): guarda i log, il traceback indica file e riga.
 - `FastApi` va scritto `FastAPI`.
 - Una stringa SQL senza `text()` dà `ArgumentError`. Il metodo è `fetchall()`, non `fetchAll()`.
 - Stringhe SQL spezzate su più righe: ogni pezzo deve finire con uno spazio.
