@@ -18,6 +18,31 @@ Il progetto nasce come evoluzione di una versione precedente interamente in Lara
 
 Il progetto è basato su Docker ed è diviso in 5 container.
 
+```mermaid
+flowchart LR
+    cliente([Cliente])
+    admin([Amministratore])
+
+    subgraph docker [Docker Compose]
+        nginx["nginx<br/>porta 80"]
+        frontend["frontend<br/>React + Vite"]
+        api["api<br/>FastAPI"]
+        filament["filament<br/>Laravel + Filament<br/>porta 8001"]
+        db[("db<br/>MySQL")]
+    end
+
+    stripe["Stripe"]
+
+    cliente --> nginx
+    nginx -->|"/"| frontend
+    nginx -->|"/api"| api
+    admin --> filament
+    api -->|"query SQL"| db
+    filament -->|"migration e CRUD"| db
+    api -->|"sessione di checkout"| stripe
+    filament -->|"prodotti e prezzi"| stripe
+```
+
 - backend: container che contiene un'installazione del framework FastAPI, contiene tutte le API utili al frontend per fruire di: 
     - ristoranti
     - menu/piatti
@@ -28,19 +53,120 @@ Il progetto è basato su Docker ed è diviso in 5 container.
 - nginx: webserver
 - db: database MySQL per lo storage dei dati
 
+## Schema del database
+
+```mermaid
+erDiagram
+    users ||--o{ orders : effettua
+    users ||--o{ personal_access_tokens : possiede
+    restaurants ||--o{ orders : riceve
+    restaurants ||--o{ restaurant_dishes : offre
+    dish ||--o{ restaurant_dishes : "è nel menu di"
+    dish_categories ||--o{ dish : raggruppa
+    dish ||--o{ ingredients_dishes : contiene
+    ingredients ||--o{ ingredients_dishes : "è usato in"
+
+    users {
+        bigint id PK
+        varchar name
+        varchar lastname
+        varchar email UK
+        varchar password
+    }
+    personal_access_tokens {
+        bigint id PK
+        bigint tokenable_id FK
+        varchar token UK
+    }
+    restaurants {
+        bigint id PK
+        varchar name
+        enum type
+        varchar address
+        varchar city
+        varchar CAP
+    }
+    orders {
+        bigint id PK
+        int user_id FK
+        int restaurant_id FK
+        json order
+        enum status
+    }
+    restaurant_dishes {
+        bigint id PK
+        int restaurant_id FK
+        int dishes_id FK
+    }
+    dish {
+        bigint id PK
+        int category_id FK
+        varchar name
+        decimal price
+        text stripe_id
+        text price_id
+    }
+    dish_categories {
+        bigint id PK
+        text dish_category
+    }
+    ingredients {
+        bigint id PK
+        varchar name
+        boolean is_allergen
+        boolean is_removerable
+    }
+    ingredients_dishes {
+        bigint id PK
+        int dish_id FK
+        int ingredient_id FK
+    }
+```
+
 ## Integrazioni 
 
 È stato integrato Stripe per la gestione dei pagamenti; una volta che l'utente completa l'ordine, il sistema contatta le API di Stripe per creare una pagina di checkout a cui si viene rimandati per completare l'ordine.
 
+```mermaid
+sequenceDiagram
+    actor C as Cliente
+    participant F as Frontend (React)
+    participant A as API (FastAPI)
+    participant D as MySQL
+    participant S as Stripe
+
+    C->>F: login
+    F->>A: POST /api/user/login
+    A->>D: verifica password e salva il token
+    A-->>F: token
+    C->>F: sceglie il ristorante
+    F->>A: GET /api/restaurants/{id}/menu
+    A->>D: legge ristorante e piatti
+    A-->>F: menu
+    C->>F: aggiunge i piatti e preme Ordina
+    F->>A: POST /api/order/place
+    A->>D: salva l'ordine (placed)
+    A->>S: crea la sessione di checkout
+    S-->>A: url di pagamento
+    A-->>F: url
+    F->>S: redirect
+    C->>S: paga
+    S-->>F: ritorno su /payments/ok
+    F->>F: svuota il carrello
+```
+
 ## Avvio
 
 ```sh
-cp .env.example .env          # inserire le chiavi Stripe di test
+cp .env.example .env                    # inserire le chiavi Stripe di test
+cp filament/.env.example filament/.env  # STRIPE_SECRET: stessa chiave segreta di test
 docker compose up -d --build
 docker compose exec filament php artisan make:filament-user
 ```
 
-Al primo avvio il container `filament` prepara Laravel da solo (`.env`, dipendenze Composer, chiave applicativa, migration): può richiedere qualche minuto, l'avanzamento si segue con `docker compose logs -f filament`.
+Al primo avvio il container `filament` prepara Laravel da solo (dipendenze Composer, chiave applicativa, migration): può richiedere qualche minuto, l'avanzamento si segue con `docker compose logs -f filament`.
+
+`STRIPE_SECRET` serve al pannello: quando si crea un piatto, Filament registra prodotto e prezzo su Stripe, e senza il prezzo il piatto non è ordinabile.
 
 ## Url
 
