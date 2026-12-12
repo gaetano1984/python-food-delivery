@@ -1,18 +1,10 @@
-from schemas import Register, Login
 from db import get_db
 from sqlalchemy.orm import Session
 from fastapi import Depends, HTTPException, APIRouter
 from sqlalchemy import text
-import bcrypt
-from datetime import datetime, timezone
-import hashlib
-import secrets
-import string
-import zlib
-
 from auth import check_token
 
-router = APIRouter()
+router = APIRouter(tags=["Ristoranti"])
 
 @router.get('/restaurants/list', dependencies=[Depends(check_token)])
 def restaurants_list(db: Session = Depends(get_db)):

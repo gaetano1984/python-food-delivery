@@ -39,16 +39,19 @@
 
 ## Refactor backend (main.py in moduli)
 Solo spostamento di codice: risposte e codici HTTP devono restare identici.
-- [ ] Smoke test di riferimento sulle API (curl) prima di toccare il codice
+- [x] Smoke test di riferimento sulle API (curl) prima di toccare il codice
 - [x] `db.py`: `DATABASE_URL`, `engine`, `SessionLocal`, `get_db`
 - [x] `schemas.py`: `Login`, `Register`, `CartItem`, `PlaceOrder`
 - [x] `auth.py`: `bearer` e `check_token`
-- [ ] `auth.py`: hash/verifica password (`$2y$` ↔ `$2b$`) ed emissione token Sanctum, oggi dentro `register`/`login` in `main.py`
+- [x] `auth.py`: `hash_password(password)` → hash `$2y$` (import `bcrypt`); `register` in `routers/user.py` la usa al posto delle due righe con `bcrypt.hashpw`
+- [x] `auth.py`: `verify_password(password, hashed)` → `True`/`False` (`$2y$` → `$2b$` + `checkpw`); `login` la usa, il 401 resta nella rotta
+- [x] `auth.py`: `issue_token(db, user_id)` → `"{id}|{plain}"`, con insert e commit (import `secrets`, `string`, `zlib`, `datetime`/`timezone`); `db` è un parametro normale, senza `Depends`; `login` la usa
+- [x] `routers/user.py`: togliere gli import non più usati (`bcrypt`, `hashlib`, `secrets`, `string`, `zlib`); `datetime`/`timezone` restano per `register`
 - [x] `routers/user.py`: `POST /user/register`, `POST /user/login`
 - [x] `routers/restaurants.py`: `GET /restaurants/list`, `GET /restaurants/{id}/menu`
 - [x] `routers/order.py`: `POST /order/place` (poi anche il webhook Stripe)
 - [x] `main.py`: solo creazione dell'app e `include_router`
-- [ ] Stesso smoke test: risposte identiche; `/docs` con le rotte raggruppate per tag
+- [x] Stesso smoke test: risposte identiche; `/docs` con le rotte raggruppate per tag
 - [x] `backend/CLAUDE.md`: sezioni Struttura e Regole aggiornate (`APIRouter` al posto di `@app`)
 - [x] `/e2e-api` completo (lo lancia l'utente)
 

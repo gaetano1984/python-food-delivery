@@ -1,6 +1,6 @@
 import os
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 # 1. Recupera la stringa di connessione dalle variabili d'ambiente (definite nel docker-compose.yml)
 # Nota: usa 'db' come host se sei all'interno dei container Docker

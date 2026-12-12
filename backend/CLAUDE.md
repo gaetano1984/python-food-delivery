@@ -11,13 +11,12 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 | `main.py` | Solo `app = FastAPI()` e un `app.include_router(...)` per ogni router. Nessuna rotta, nessuna logica. |
 | `db.py` | `DATABASE_URL` (da env), `engine`, `SessionLocal`, dipendenza `get_db` |
 | `schemas.py` | Modelli Pydantic dei body: `Login`, `Register` (con `NonBlankStr`), `CartItem`, `PlaceOrder` |
-| `auth.py` | `bearer` (`HTTPBearer`) e la dipendenza `check_token` |
+| `auth.py` | Tutta la compatibilità con Laravel: `bearer` (`HTTPBearer`), dipendenza `check_token`, `hash_password`, `verify_password`, `issue_token` |
 | `routers/user.py` | `POST /user/register`, `POST /user/login` |
 | `routers/restaurants.py` | `GET /restaurants/list`, `GET /restaurants/{id}/menu` |
 | `routers/order.py` | `POST /order/place` (qui andrà anche il webhook Stripe) |
 | `__main.py` | Porting completo di riferimento, **non eseguito**. Contiene implementazioni già pronte da cui copiare. |
 
-- Hash/verifica password (`$2y$` ↔ `$2b$`) ed emissione del token Sanctum sono ancora dentro `register`/`login` in `routers/user.py`; la destinazione prevista è `auth.py` (vedi TODO.md).
 - Le rotte si dichiarano **senza** `/api`: nginx toglie il prefisso. `FastAPI()` va creato senza `root_path`.
 
 ## API (contratti)
@@ -40,7 +39,7 @@ Errori:
 
 ## Regole
 
-- **Rotte nei router, mai in `main.py`**: ogni file in `routers/` crea `router = APIRouter()` e decora le rotte con `@router.get`/`@router.post` (in un router `app` non esiste). Il path nel decoratore è completo (`'/user/login'`), come prima con `@app`.
+- **Rotte nei router, mai in `main.py`**: ogni file in `routers/` crea `router = APIRouter(tags=["..."])` (il tag raggruppa le rotte in `/docs`: `Utenti`, `Ristoranti`, `Ordini`) e decora le rotte con `@router.get`/`@router.post` (in un router `app` non esiste). Il path nel decoratore è completo (`'/user/login'`), come prima con `@app`.
   - Una rotta nuova va nel router del suo dominio.
   - Un dominio nuovo è un nuovo file in `routers/` più, in `main.py`, l'import con alias (`from routers.x import router as router_x`) e `app.include_router(router_x)`. L'alias serve perché ogni modulo chiama la sua variabile `router`: senza, il secondo import sovrascrive il primo senza errori.
 - **Ogni modulo importa ciò che usa, dalla sua origine**: `Session` da `sqlalchemy.orm`, `text` da `sqlalchemy`, `json` dalla libreria standard, `StripeClient` da `stripe`. Non riprendere nomi passati per un altro modulo (`from db import Session`): si rompe appena quel modulo toglie l'import.
@@ -50,7 +49,11 @@ Errori:
   - Dopo INSERT/UPDATE serve `db.commit()` (la sessione ha `autocommit=False`).
   - Non usare `select *` nelle JOIN: più tabelle hanno `id`/`created_at`, quindi elenca le colonne.
 - **Auth**: `check_token` è una dipendenza, l'equivalente di `auth:sanctum`.
-  - Si importa con `from auth import check_token`.
+  - Password e token passano solo dalle funzioni di `auth.py`, mai da `bcrypt` o `personal_access_tokens` usati direttamente in una rotta:
+    - `hash_password(password)` restituisce l'hash `$2y$`;
+    - `verify_password(password, hashed)` restituisce `True`/`False`: riceve stringhe (l'`.encode()` lo fa la funzione) e il 401 lo solleva la rotta;
+    - `issue_token(db, user_id)` salva il token (commit compreso) e restituisce `"{id}|{plain}"`.
+  - `check_token` si importa con `from auth import check_token`.
   - Se ti serve solo bloccare la rotta: `@router.get(..., dependencies=[Depends(check_token)])`.
   - Se ti serve l'utente: `user_id: int = Depends(check_token)` come parametro.
   - Per bloccare la richiesta deve **sollevare** `HTTPException(401)`. Il valore restituito non blocca niente.

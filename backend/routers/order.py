@@ -9,7 +9,7 @@ from db import get_db
 from datetime import datetime, timezone
 import json
 
-router = APIRouter()
+router = APIRouter(tags=["Ordini"])
 
 @router.post('/order/place')
 def place_order(item: PlaceOrder, user_id = Depends(check_token), db: Session = Depends(get_db)):
