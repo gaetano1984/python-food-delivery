@@ -36,6 +36,16 @@
 - [ ] Filament (priorità 5): risorsa Ordini con lista, filtro per stato, azione "segna come consegnato"
 - [ ] Filament (priorità 5): widget dashboard con ordini e incasso del giorno
 - [ ] Filament (più avanti): upload delle immagini di piatti e ristoranti (poi su S3)
+- [ ] Pulizia (passo 1): cancellare `backend/__main.py` e i riferimenti in `CLAUDE.md` e `backend/CLAUDE.md`
+- [ ] Dati demo (passo 2): `DemoSeeder` Laravel con 2-3 ristoranti e 10-15 piatti con descrizione, categoria e ingredienti (`is_allergen`/`allergen_type` compilati), collegati ai ristoranti; rilanciabile senza creare doppioni
+- [ ] Dati demo (passo 2): il seeder crea prodotto e prezzo su Stripe (`stripe_id`, `price_id`) se c'è `STRIPE_SECRET`: oggi lo fa solo `CreateDish::afterCreate`, che con un seeder non scatta
+- [ ] Assistente AI (passo 3): `uv add anthropic` e immagine `api` ricostruita
+- [ ] Assistente AI (passo 3): `schemas.py`: modello della richiesta (`restaurant_id`, testo con `max_length`) e della risposta (`dish_id`, `quantity` ≥ 1, `reason`)
+- [ ] Assistente AI (passo 3): `routers/assistant.py`: `POST /assistant/suggest` protetto da `check_token`; legge dal DB piatti, prezzi e ingredienti del ristorante (404 se non esiste)
+- [ ] Assistente AI (passo 3): chiamata a Claude con risposta JSON a schema fisso; modello da env (`ANTHROPIC_MODEL`)
+- [ ] Assistente AI (passo 3): controllo della risposta: scartare i `dish_id` che non sono nel menu, `price_id` e totale presi dal DB, mai dall'AI
+- [ ] Assistente AI (passo 3): errori gestiti: senza chiave API → 503, errore o timeout di Claude → 502, senza bloccare il resto del sito
+- [ ] Assistente AI (passo 4): test `pytest` con la chiamata a Claude simulata: piatto inesistente scartato, totale corretto, 401 senza token
 
 ## Refactor backend (main.py in moduli)
 Solo spostamento di codice: risposte e codici HTTP devono restare identici.
@@ -85,6 +95,14 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [ ] Sessione (priorità 4): rotte protette, senza token → `/login` prima della chiamata
 - [ ] Ingredienti rimovibili (priorità 6): nel dettaglio piatto togliere gli ingredienti con `is_removerable`
 - [ ] Più avanti: ricerca e filtri nella lista ristoranti (tipo, città)
+- [ ] Pagine (passo 1): `Login.jsx` e `Register.jsx` in `Pages/Auth/`
+- [ ] Pagine (passo 1): `RestaurantList.jsx` in `Pages/Restaurants/`; `[id].jsx` nella stessa cartella, rinominato `RestaurantDetail.jsx`
+- [ ] Pagine (passo 1): `Ok.jsx` e `KO.jsx` (rinominato `Ko.jsx`) in `Pages/Payments/`
+- [ ] Pagine (passo 1): import relativi corretti nei file spostati (`../../Components/...`, `../../context/...`, `../../api`) e in `main.jsx`; poi riavviare il container `frontend` e provare tutte le rotte
+- [ ] Pagine (passo 1): `Layouts/MainLayout.jsx` importa `Header` e `Footer`, che non esistono: completarlo o cancellarlo
+- [ ] Assistente AI (passo 3): nel dettaglio ristorante, campo di testo sopra il menu con proposta (piatti, quantità, motivo, totale), stato di caricamento ed errore
+- [ ] Assistente AI (passo 3): pulsante "Aggiungi al carrello" che usa `CartContext`
+- [ ] Assistente AI (passo 3): avviso sugli allergeni (la proposta può contenere errori, chiedere conferma al ristorante); assistente nascosto se non è configurato
 
 ## Specifiche (frontend/CLAUDE.md)
 - [x] `backend/CLAUDE.md` e `frontend/CLAUDE.md`: la risposta di `/menu` contiene anche `restaurant`
@@ -95,6 +113,7 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [x] Sezione Pagamento ok
 - [x] Register: spec allineata su `lastname`
 - [ ] Ingredienti rimovibili (priorità 6): dove salvare le scelte, metadati Stripe o JSON in `orders.order`?
+- [ ] Assistente AI (passo 3): descrivere `POST /api/assistant/suggest` e il comportamento in pagina qui e in `backend/CLAUDE.md`; decidere come il frontend sa se l'assistente è attivo
 
 ## Infrastruttura
 - [x] git init (+ `.gitignore` nella radice)
@@ -102,4 +121,6 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [x] filament/Dockerfile mancante (ricreato: php:8.4-cli + composer)
 - [ ] Webhook Stripe (priorità 1): `STRIPE_WEBHOOK_SECRET` in `.env`, `.env.example` e `docker-compose.yaml`
 - [ ] CI (priorità 2): workflow GitHub Actions che esegue i test a ogni push (primo pezzo della pipeline AWS)
+- [ ] Assistente AI (passo 3): account Claude Console con poco credito e limite di spesa (l'abbonamento Pro non copre le API)
+- [ ] Assistente AI (passo 3): `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` in `.env`, `.env.example` (chiave vuota) e `docker-compose.yaml`; poi `docker compose up -d api`
 - [ ] Più avanti: deploy su AWS (piano in `terraform.md`)
