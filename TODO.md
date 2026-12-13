@@ -27,8 +27,8 @@
 - [x] Pulizia: cancellare gli utenti di test creati dall'e2e (email `e2e_*@test.local`, `pippo_*` e quelle che iniziano con spazi)
 - [x] Pulizia: default di DATABASE_URL rimosso
 - [x] Pulizia: import inutilizzati (`Header`, `Text`, `declarative_base` + `Base`)
-- [ ] Webhook Stripe (priorità 1): migration Laravel con colonna `stripe_session_id` in `orders`
-- [ ] Webhook Stripe (priorità 1): `place_order` salva l'id della sessione Stripe nell'ordine
+- [x] Webhook Stripe (priorità 1): migration Laravel con colonna `stripe_session_id` in `orders`
+- [x] Webhook Stripe (priorità 1): `place_order` salva l'id della sessione Stripe nell'ordine
 - [ ] Webhook Stripe (priorità 1): `POST /stripe/webhook` con verifica firma (`STRIPE_WEBHOOK_SECRET` da env), `checkout.session.completed` → `status = 'paid'`
 - [ ] Webhook Stripe (priorità 1): prova in locale con la Stripe CLI (`stripe listen --forward-to localhost:8000/stripe/webhook`)
 - [ ] Test (priorità 2): `pytest` + `TestClient`: login ok/401, rotte senza token → 401, registrazione duplicata → 409, carrello vuoto → 422

@@ -21,20 +21,6 @@ def place_order(item: PlaceOrder, user_id = Depends(check_token), db: Session = 
         })
     now = datetime.now(timezone.utc).replace(tzinfo=None)
 
-    insert = db.execute(
-        text(
-            "insert into orders(user_id, restaurant_id, `order`, status, created_at, updated_at) values "
-            "(:user_id, :restaurant_id, :order, 'placed', :ts, :ts)"
-        )
-        ,{
-            'user_id': user_id
-            ,'restaurant_id': item.restaurant_id
-            ,'order': json.dumps(line_items)
-            ,'ts': now
-        }
-    )
-    db.commit()
-
     stripe_key = os.getenv('STRIPE_SECRET_KEY')
     client = StripeClient(stripe_key)    
     session = client.v1.checkout.sessions.create({
@@ -43,4 +29,21 @@ def place_order(item: PlaceOrder, user_id = Depends(check_token), db: Session = 
         "line_items": line_items,
         "mode": "payment"
     })
+
+    insert = db.execute(
+        text(
+            "insert into orders(user_id, restaurant_id, `order`, status, stripe_session_id, created_at, updated_at) values "
+            "(:user_id, :restaurant_id, :order, 'placed', :stripe_session_id, :ts, :ts)"
+        )
+        ,{
+            'user_id': user_id
+            ,'restaurant_id': item.restaurant_id
+            ,'order': json.dumps(line_items)
+            ,'stripe_session_id': session.id
+            ,'ts': now
+        }
+    )
+    db.commit()
+
+    
     return {"url": session.url}
