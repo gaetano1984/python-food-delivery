@@ -25,7 +25,7 @@ export default function Account(){
     }, []);
 
     const tabClass = (id) => "w-full p-2 py-4 text-center font-bold border border-blue-300 cursor-pointer transition-all duration-300 "
-        + (activeTab === id ? "bg-white text-blue-600" : "bg-blue-300 text-white");
+        + (activeTab === id ? "bg-blue-300 text-white" : "bg-white text-blue-600");
 
     return (
         <div className="max-w-4xl mx-auto mt-5">

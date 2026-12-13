@@ -1,6 +1,6 @@
 ---
 name: e2e-api
-description: check del flusso software dalla registrazione alla creazione della sessione di pagamento, solo via api
+description: check del flusso software dalla registrazione alla creazione della sessione di pagamento e verifica dell'ordine salvato, solo via api
 disable-model-invocation: true
 ---
 # Dall'iscrizione all'acquisto
@@ -81,5 +81,24 @@ sito, fino alla creazione della sessione di pagamento su Stripe.
   "restaurant_id": 1
 }
 ```
-- se Stripe crea correttamente l'ordine, risponde con una una url a cui fare redirect per completare il pagamento
-- il test finisce qui: non aprire la url e non completare il pagamento
+- se Stripe crea correttamente l'ordine, risponde con una url a cui fare redirect per completare il pagamento
+- non aprire quella url e non tentare il pagamento
+
+## Lista ordini
+- la rotta GET /user/getorder, autorizzata dal solito token, è quella che restituisce l'elenco degli ordini effettuati dall'utente
+- il body della response deve contenere una lista di ordini effettuati dall'utente, il più recente di questi devono corrispondere qta e piatti ordinati con quanto inviato alla placeorder
+### Possibili esiti
+- l'api, se l'utente non ha mai effettuato ordini, risponderà così
+```
+{"orders":[]}
+```
+- se un utente ha invece effettuato almeno un ordine, riceverà una response del seguente tipo
+```
+{"orders":[{"id":9,"dishes":[{"id_dish":2,"name":"margherita","price":8.0,"quantity":2}],"restaurant":"chez Gae","order_date":"2026-11-21T11:15:27"},{"id":39,"dishes":[{"id_dish":2,"name":"margherita","price":8.0,"quantity":2}],"restaurant":"chez Gae","order_date":"2026-12-13T14:48:57"},{"id":40,"dishes":[{"id_dish":2,"name":"margherita","price":8.0,"quantity":2}],"restaurant":"chez Gae","order_date":"2026-12-13T15:22:26"},{"id":41,"dishes":[{"id_dish":2,"name":"margherita","price":8.0,"quantity":2}],"restaurant":"chez Gae","order_date":"2026-12-13T15:22:54"}]}
+```
+- un utente appena registrato non potrà mai avere una cronologia di ordini già presenti
+- un utente potrà vedere solo ed esclusivamente i suoi ordini: crea un altro utente di test e verifica che non debba vedere alcun ordine nella sua cronologia
+- se l'api viene contattata senza token o con un token non valido, risponde con 401
+
+## Pulizia
+Al termine di questo giro di test, i dati creati (utenti e loro ordini effettuati) dovranno essere cancellati; la pulizia è da fare a prescindere dall'esito positivo/negativo del test
