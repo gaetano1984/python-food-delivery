@@ -1,12 +1,64 @@
 from schemas import Register, Login
 from db import get_db
 from sqlalchemy.orm import Session
-from fastapi import Depends, HTTPException, APIRouter
+from fastapi import Depends, HTTPException, APIRouter, Header
 from sqlalchemy import text
 from datetime import datetime, timezone
-from auth import verify_password, hash_password, issue_token
+from auth import verify_password, hash_password, issue_token, check_token
+import json
 
 router = APIRouter(tags=["Utenti"])
+
+@router.get('/user/getorder', dependencies=[Depends(check_token)])
+def get_order(user_id = Depends(check_token), db: Session = Depends(get_db)):
+    dish_detail = {};
+    order = [];
+    result = db.execute(
+        text(
+            "SELECT restaurants.name as ragione_sociale, orders.id, orders.order, orders.created_at " \
+            "FROM orders " \
+            "JOIN restaurants"
+            "   ON orders.restaurant_id = restaurants.id" \
+            " WHERE user_id = :user_id"
+        ),
+        {
+            'user_id': user_id
+        }
+    ).all()
+
+    for o in result:
+        order_detail = json.loads(o.order)
+        dish_detail = {};
+        for od in order_detail:
+            if od['price'] not in dish_detail.keys():
+                result_b = db.execute(
+                    text(
+                        "SELECT * from dish where price_id = :price_id"
+                    ),
+                    {
+                        'price_id': od['price']
+                    }
+                ).first()
+                if result_b:
+                    dish_detail[od['price']] = {
+                        'id_dish': result_b.id
+                        ,'name': result_b.name
+                        ,'price': result_b.price
+                        ,'quantity': od['quantity']
+                    }
+            else:
+                dish_detail[od['price']]['quantity'] += od['quantity']
+        order.append(
+            {
+                'id': o.id,
+                'dishes': list(dish_detail.values()),
+                'restaurant': o.ragione_sociale,
+                'order_date': o.created_at
+            }
+        )
+
+    return {"orders": order}
+
 
 @router.post('/user/register')
 def register(item: Register, db: Session = Depends(get_db)):

@@ -6,5 +6,10 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     react()
-],
+  ],
+  server: {
+    host: true,
+    watch: { usePolling: true, interval: 300 },
+    hmr: { clientPort: 80 },
+  },
 });
