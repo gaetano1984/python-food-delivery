@@ -33,7 +33,7 @@
 - [ ] Webhook Stripe (priorità 1): prova in locale con la Stripe CLI (`stripe listen --forward-to localhost:8000/stripe/webhook`)
 - [ ] Test (priorità 2): `pytest` + `TestClient`: login ok/401, rotte senza token → 401, registrazione duplicata → 409, carrello vuoto → 422
 - [x] I miei ordini (priorità 3): `GET /user/getorder` protetto, ordini dell'utente con piatti, quantità, ristorante e data
-- [ ] I miei ordini (priorità 3): `GET /user/getorder`: aggiungere `status` e totale, ordini dal più recente, `price` come stringa (come in `/menu`)
+- [x] I miei ordini (priorità 3): `GET /user/getorder`: aggiungere `status` e totale, ordini dal più recente, `price` come stringa (come in `/menu`)
 - [ ] Area personale: `GET /user/me` protetto con nome, cognome ed email dell'utente
 - [ ] Sessione: `POST /user/logout` che cancella il token da `personal_access_tokens` (oggi "Esci" lo toglie solo dal browser)
 - [ ] Filament (priorità 5): risorsa Ordini con lista, filtro per stato, azione "segna come consegnato"
@@ -94,7 +94,7 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [x] RestaurantList.jsx e [id].jsx: togliere `import axios` (non più usato)
 - [x] Rotta `/` mancante (priorità 4)
 - [x] I miei ordini (priorità 3): tab Ordini in `/account` (`Pages/User/Account.jsx`) con piatti, ristorante e data
-- [ ] I miei ordini (priorità 3): mostrare stato e totale nella tab Ordini
+- [x] I miei ordini (priorità 3): mostrare stato e totale nella tab Ordini
 - [ ] Area personale: tab Info con i dati dell'utente (`GET /user/me`)
 - [x] Sessione (priorità 4): pulsante logout (cancella token e carrello)
 - [x] Sessione (priorità 4): rotte protette, senza token → `/login` prima della chiamata

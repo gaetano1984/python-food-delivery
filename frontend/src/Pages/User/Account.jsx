@@ -49,9 +49,11 @@ export default function Account(){
                                     <thead>
                                         <tr className="bg-blue-50 text-left">
                                             <th className="border border-blue-300 px-4 py-3">ID</th>
+                                            <th className="border border-blue-300 px-4 py-3">Stato</th>
                                             <th className="border border-blue-300 px-4 py-3">Piatti</th>
                                             <th className="border border-blue-300 px-4 py-3">Ristorante</th>
                                             <th className="border border-blue-300 px-4 py-3">Data</th>
+                                            <th className="border border-blue-300 px-4 py-3">Totale</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -60,6 +62,7 @@ export default function Account(){
                                                 return (
                                                     <tr key={order.id}>
                                                         <td className="border border-blue-300 px-4 py-3 align-top">{order.id}</td>
+                                                        <td className="border border-blue-300 px-4 py-3 align-top">{order.status}</td>
                                                         <td className="border border-blue-300 px-4 py-3 align-top">
                                                             <ul>
                                                                 {
@@ -71,6 +74,7 @@ export default function Account(){
                                                         </td>
                                                         <td className="border border-blue-300 px-4 py-3 align-top">{order.restaurant}</td>
                                                         <td className="border border-blue-300 px-4 py-3 align-top">{formatDate(order.order_date)}</td>
+                                                        <td className="border border-blue-300 px-4 py-3 align-top text-right">{formatPrice(order.total)}</td>
                                                     </tr>
                                                 )
                                             })

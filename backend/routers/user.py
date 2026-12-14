@@ -6,6 +6,7 @@ from sqlalchemy import text
 from datetime import datetime, timezone
 from auth import verify_password, hash_password, issue_token, check_token
 import json
+from decimal import Decimal
 
 router = APIRouter(tags=["Utenti"])
 
@@ -15,11 +16,12 @@ def get_order(user_id = Depends(check_token), db: Session = Depends(get_db)):
     order = [];
     result = db.execute(
         text(
-            "SELECT restaurants.name as ragione_sociale, orders.id, orders.order, orders.created_at " \
+            "SELECT restaurants.name as ragione_sociale, orders.id, orders.order, orders.created_at, orders.status " \
             "FROM orders " \
             "JOIN restaurants"
             "   ON orders.restaurant_id = restaurants.id" \
             " WHERE user_id = :user_id"
+            " ORDER BY orders.created_at desc"
         ),
         {
             'user_id': user_id
@@ -43,17 +45,20 @@ def get_order(user_id = Depends(check_token), db: Session = Depends(get_db)):
                     dish_detail[od['price']] = {
                         'id_dish': result_b.id
                         ,'name': result_b.name
-                        ,'price': result_b.price
+                        ,'price': str(result_b.price)
                         ,'quantity': od['quantity']
                     }
             else:
                 dish_detail[od['price']]['quantity'] += od['quantity']
+        total = sum((Decimal(dd['price']) * dd['quantity'] for dd in dish_detail.values()), Decimal('0.00'))
         order.append(
             {
                 'id': o.id,
                 'dishes': list(dish_detail.values()),
                 'restaurant': o.ragione_sociale,
-                'order_date': o.created_at
+                'order_date': o.created_at,
+                'status': o.status,
+                'total': str(total)
             }
         )
 
