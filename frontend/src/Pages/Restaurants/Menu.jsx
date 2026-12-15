@@ -3,13 +3,15 @@ import { CartContext } from "../../context/CartContext";
 
 export default function Menu(props){
     const {cart, addToCart, removeFromCart, getCartTotal} = useContext(CartContext);
-    const [activeTab, setActive] = useState('primo');
+    const [activeTab, setActive] = useState(null);
+    const currentTab = activeTab ?? props.menu[0]?.category;
+
     return (
         <>
             <div className="max-w-2xl mx-auto mt-5 border border-white rounded-lg">
                 <ul className="flex m-0 p-0 list-none">
                     {props.menu.map((category) => {
-                        let isActive = activeTab===category.category;
+                        let isActive = currentTab===category.category;
                         return (
                             isActive===true ? 
                                 <li key={category.category} className="flex-1">
@@ -26,7 +28,7 @@ export default function Menu(props){
                 <div className="grid grid-cols-2 gap-2">
                     {props.menu.length>0 ?
                         props.menu.map((cat) => {
-                            if(cat.category===activeTab){
+                            if(cat.category===currentTab){
                                 return cat.dishes.map((dish) => {
                                     return (
                                         <div key={dish.id} className="flex flex-col border border-blue-300 p-2 rounded-lg">

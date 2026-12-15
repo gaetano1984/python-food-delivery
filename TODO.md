@@ -102,7 +102,7 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [ ] Layout: rotta `*` in `main.jsx` per le URL sconosciute, oggi pagina bianca
 - [ ] Layout: `h-screen` → `min-h-[70vh]` in Login, Register, Ok e Ko, oggi la pagina scorre a vuoto
 - [ ] Sessione: con token scaduto (`api.js`) svuotare anche il carrello ed evitare l'alert prima del login (in `/account` oggi compare due volte, una per chiamata)
-- [ ] `Menu.jsx`: aprire la prima categoria del ristorante, oggi parte da `'primo'` e il menu appare vuoto finché non si clicca una tab
+- [x] `Menu.jsx`: aprire la prima categoria del ristorante, oggi parte da `'primo'` e il menu appare vuoto finché non si clicca una tab
 - [ ] Ingredienti rimovibili (priorità 6): nel dettaglio piatto togliere gli ingredienti con `is_removerable`
 - [ ] Più avanti: ricerca e filtri nella lista ristoranti (tipo, città)
 - [x] Pagine (passo 1): `Login.jsx` e `Register.jsx` in `Pages/Auth/`
