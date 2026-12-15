@@ -12,7 +12,7 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 | `db.py` | `DATABASE_URL` (da env), `engine`, `SessionLocal`, dipendenza `get_db` |
 | `schemas.py` | Modelli Pydantic dei body: `Login`, `Register` (con `NonBlankStr`), `CartItem`, `PlaceOrder` |
 | `auth.py` | Tutta la compatibilità con Laravel: `bearer` (`HTTPBearer`), dipendenza `check_token`, `hash_password`, `verify_password`, `issue_token` |
-| `routers/user.py` | `POST /user/register`, `POST /user/login` |
+| `routers/user.py` | `POST /user/register`, `POST /user/login`, `GET /user/me`, `GET /user/getorder` |
 | `routers/restaurants.py` | `GET /restaurants/list`, `GET /restaurants/{id}/menu` |
 | `routers/order.py` | `POST /order/place` (qui andrà anche il webhook Stripe) |
 
@@ -24,6 +24,7 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 |---|---|---|---|
 | `POST /user/register` | no | `{"username": email, "password", "name", "lastname"}` | `{"ok": "Utente registrato correttamente"}`; 409 se l'email esiste |
 | `POST /user/login` | no | `{"username": email, "password"}` | `{"token": "id\|plain"}` |
+| `GET /user/me` | Bearer | nessuno | `{"name", "lastname", "email"}` dell'utente del token |
 | `GET /restaurants/list` | Bearer | nessuno | `{"restaurants": [{id, type, name, address}]}` |
 | `GET /restaurants/{id}/menu` | Bearer | nessuno | `{"restaurant": {name, type, address, city, CAP}, "menu": [{id, category, dishes: [{id, name, price, price_id}]}]}`: `menu` è un **array**, non un oggetto |
 | `POST /order/place` | Bearer | `{"cart": [{price_id, quantity, ...}], "restaurant_id"}` | `{"url": "<stripe checkout>"}` |

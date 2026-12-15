@@ -103,3 +103,18 @@ def login(item: Login, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Unauthorized")
     token = issue_token(db, result.id)
     return {"token": token}
+
+@router.get('/user/me', dependencies=[Depends(check_token)])
+def user_me(user_id = Depends(check_token), db: Session = Depends(get_db)):
+    result = db.execute(
+        text(
+            "select name, lastname, email from users where id = :id"
+        )
+        ,{
+            'id': user_id
+        }
+    ).first()
+    if not result: 
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return {"name": result.name, "lastname": result.lastname, "email": result.email};
+    

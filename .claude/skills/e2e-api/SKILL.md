@@ -33,6 +33,14 @@ sito, fino alla creazione della sessione di pagamento su Stripe.
   - se manca uno dei campi, viene restituito un errore 422
   - se la mail non esiste o la password è sbagliata, viene restituita un errore 401
 
+## Dati utente
+- la rotta GET /user/me, autorizzata col token ottenuto dalla login, restituisce i dati dell'utente a cui appartiene il token
+### Possibili esiti
+- se il token è valido, l'api risponde con 200 e un oggetto del tipo `{"name": "Mario", "lastname": "Rossi", "email": "e2e_<timestamp>@test.it"}`
+- i tre valori devono coincidere con `name`, `lastname` e `username` inviati alla register; nella response non devono comparire altri campi (in particolare `password` e `id`)
+- con il token di un secondo utente di test, l'api deve restituire i dati del secondo utente e non quelli del primo
+- se l'api viene contattata senza token o con un token non valido, risponde con 401
+
 ## Lista ristoranti
 - la rotta GET /restaurants/list, autorizzata col token ottenuto in precedenza, restituisce l'elenco di ristoranti presenti a sistema, ognuno identificato dal proprio id. 
 ### Possibili esiti
