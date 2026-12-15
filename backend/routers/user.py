@@ -50,7 +50,10 @@ def get_order(user_id = Depends(check_token), db: Session = Depends(get_db)):
                     }
             else:
                 dish_detail[od['price']]['quantity'] += od['quantity']
-        total = sum((Decimal(dd['price']) * dd['quantity'] for dd in dish_detail.values()), Decimal('0.00'))
+
+        total = Decimal('0.00')
+        for dd in dish_detail.values():
+            total += Decimal(dd['price'])*Decimal(dd['quantity'])
         order.append(
             {
                 'id': o.id,
