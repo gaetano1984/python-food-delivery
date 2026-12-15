@@ -20,6 +20,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
+use Filament\Tables\Filters\SelectFilter;
 
 class OrderResource extends Resource
 {
@@ -68,10 +69,19 @@ class OrderResource extends Resource
                     return $u->name." ".$u->lastname;
                 }),
                 TextColumn::make('restaurant.name')->label('Ristorante'),
-                TextColumn::make('status')->label('Stato')
+                TextColumn::make('status')->label('Stato'),
+                TextColumn::make('created_at')->label('Data')->formatStateUsing(function($record){
+                    return date('d/m/Y H:i', strtotime($record->created_at));
+                })->sortable()
             ])
             ->filters([
                 //
+                SelectFilter::make('status')->options([
+                    'placed' => 'placed',
+                    'paid' => 'paid',
+                    'delivered' => 'delivered',
+                    'error' => 'error'
+                ])
             ])
             ->recordActions([
                 EditAction::make(),
