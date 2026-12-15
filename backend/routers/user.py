@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from fastapi import Depends, HTTPException, APIRouter, Header
 from sqlalchemy import text
 from datetime import datetime, timezone
-from auth import verify_password, hash_password, issue_token, check_token
+from auth import verify_password, hash_password, issue_token, check_token, current_token, revoke_token
 import json
 from decimal import Decimal
 
@@ -117,4 +117,11 @@ def user_me(user_id = Depends(check_token), db: Session = Depends(get_db)):
     if not result: 
         raise HTTPException(status_code=401, detail="Unauthorized")
     return {"user": {"name": result.name, "lastname": result.lastname, "email": result.email}}
+
+
+@router.post('/user/logout')
+def logout(token_id: int = Depends(current_token), db: Session = Depends(get_db)):
+    # Cancella solo il token di questa richiesta: le altre sessioni dell'utente restano valide
+    revoke_token(db, token_id)
+    return {"ok": "Logout effettuato"}
     

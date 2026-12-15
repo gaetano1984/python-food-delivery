@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import {Link, NavLink, useNavigate} from "react-router-dom";
 import {CartContext} from "../context/CartContext";
+import api from "../api";
 
 export default function Header({showNav=true}){
     const linkClass = ({isActive}) => isActive ? "font-semibold text-blue-600" : "text-gray-600 hover:text-blue-600";
@@ -8,9 +9,14 @@ export default function Header({showNav=true}){
     const {clearCart} = useContext(CartContext);
     const navigate = useNavigate();
     const logout = () => {
-        sessionStorage.removeItem('token');
-        clearCart();
-        navigate('/login');
+        // cancella il token anche sul server; la sessione nel browser si chiude comunque, anche se la chiamata fallisce
+        api.post('/user/logout')
+        .catch((e) => console.log(e.response?.data))
+        .finally(() => {
+            sessionStorage.removeItem('token');
+            clearCart();
+            navigate('/login');
+        });
     }
 
     return (

@@ -55,6 +55,7 @@ I token sono **compatibili con Sanctum**: FastAPI li scrive e li legge in `perso
 
 - Al client si restituisce `"{id}|{plain}"`. `plain` è formato da 40 caratteri alfanumerici casuali più il CRC32 esadecimale (8 caratteri).
 - Nel DB si salva solo `sha256(plain)`, con `tokenable_type = 'App\Models\User'`.
+- Il logout (`POST /user/logout`, solo FastAPI) cancella la riga del token usato nella richiesta; gli altri token dello stesso utente restano validi.
 - Le password degli utenti sono bcrypt `$2y$` (Laravel). Per `bcrypt` Python vanno convertite in `$2b$` prima di `checkpw`.
 
 ## Schema DB

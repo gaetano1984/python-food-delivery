@@ -1,6 +1,6 @@
 ---
 name: e2e-api
-description: check del flusso software dalla registrazione alla creazione della sessione di pagamento e verifica dell'ordine salvato, solo via api
+description: check del flusso software dalla registrazione alla creazione della sessione di pagamento, verifica dell'ordine salvato e logout, solo via api
 disable-model-invocation: true
 ---
 # Dall'iscrizione all'acquisto
@@ -107,6 +107,16 @@ sito, fino alla creazione della sessione di pagamento su Stripe.
 - un utente appena registrato non potrà mai avere una cronologia di ordini già presenti
 - un utente potrà vedere solo ed esclusivamente i suoi ordini: crea un altro utente di test e verifica che non debba vedere alcun ordine nella sua cronologia
 - se l'api viene contattata senza token o con un token non valido, risponde con 401
+
+## Logout
+- la rotta POST /user/logout, autorizzata dal solito token e senza body, cancella dal DB il token usato nella richiesta
+- prima del logout fai una seconda login con lo stesso utente: avrai due token, A (quello usato finora) e B
+### Possibili esiti
+- logout con il token A: risponde 200 con `{"ok": "Logout effettuato"}`
+- dopo il logout, il token A non vale più: GET /user/me con A risponde 401
+- un secondo logout con A risponde 401
+- il token B, cioè l'altra sessione dello stesso utente, resta valido: GET /user/me con B risponde 200
+- senza token o con un token non valido risponde 401; con GET al posto di POST risponde 405
 
 ## Pulizia
 Al termine di questo giro di test, i dati creati (utenti e loro ordini effettuati) dovranno essere cancellati; la pulizia è da fare a prescindere dall'esito positivo/negativo del test

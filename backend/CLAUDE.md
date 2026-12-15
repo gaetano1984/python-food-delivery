@@ -11,8 +11,8 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 | `main.py` | Solo `app = FastAPI()` e un `app.include_router(...)` per ogni router. Nessuna rotta, nessuna logica. |
 | `db.py` | `DATABASE_URL` (da env), `engine`, `SessionLocal`, dipendenza `get_db` |
 | `schemas.py` | Modelli Pydantic dei body: `Login`, `Register` (con `NonBlankStr`), `CartItem`, `PlaceOrder` |
-| `auth.py` | Tutta la compatibilità con Laravel: `bearer` (`HTTPBearer`), dipendenza `check_token`, `hash_password`, `verify_password`, `issue_token` |
-| `routers/user.py` | `POST /user/register`, `POST /user/login`, `GET /user/me`, `GET /user/getorder` |
+| `auth.py` | Tutta la compatibilità con Laravel: `bearer` (`HTTPBearer`), dipendenze `check_token` e `current_token`, `hash_password`, `verify_password`, `issue_token`, `revoke_token` |
+| `routers/user.py` | `POST /user/register`, `POST /user/login`, `GET /user/me`, `GET /user/getorder`, `POST /user/logout` |
 | `routers/restaurants.py` | `GET /restaurants/list`, `GET /restaurants/{id}/menu` |
 | `routers/order.py` | `POST /order/place` (qui andrà anche il webhook Stripe) |
 
@@ -25,6 +25,7 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 | `POST /user/register` | no | `{"username": email, "password", "name", "lastname"}` | `{"ok": "Utente registrato correttamente"}`; 409 se l'email esiste |
 | `POST /user/login` | no | `{"username": email, "password"}` | `{"token": "id\|plain"}` |
 | `GET /user/me` | Bearer | nessuno | `{"user": {name, lastname, email}}` dell'utente del token |
+| `POST /user/logout` | Bearer | nessuno | `{"ok": "Logout effettuato"}`; cancella **solo** il token usato nella richiesta, gli altri login dell'utente restano validi. Rifatto con lo stesso token → 401 |
 | `GET /restaurants/list` | Bearer | nessuno | `{"restaurants": [{id, type, name, address}]}` |
 | `GET /restaurants/{id}/menu` | Bearer | nessuno | `{"restaurant": {name, type, address, city, CAP}, "menu": [{id, category, dishes: [{id, name, price, price_id}]}]}`: `menu` è un **array**, non un oggetto |
 | `POST /order/place` | Bearer | `{"cart": [{price_id, quantity, ...}], "restaurant_id"}` | `{"url": "<stripe checkout>"}` |
@@ -52,10 +53,12 @@ Errori:
   - Password e token passano solo dalle funzioni di `auth.py`, mai da `bcrypt` o `personal_access_tokens` usati direttamente in una rotta:
     - `hash_password(password)` restituisce l'hash `$2y$`;
     - `verify_password(password, hashed)` restituisce `True`/`False`: riceve stringhe (l'`.encode()` lo fa la funzione) e il 401 lo solleva la rotta;
-    - `issue_token(db, user_id)` salva il token (commit compreso) e restituisce `"{id}|{plain}"`.
+    - `issue_token(db, user_id)` salva il token (commit compreso) e restituisce `"{id}|{plain}"`;
+    - `revoke_token(db, token_id)` cancella un solo token (commit compreso), come `currentAccessToken()->delete()` di Sanctum.
   - `check_token` si importa con `from auth import check_token`.
   - Se ti serve solo bloccare la rotta: `@router.get(..., dependencies=[Depends(check_token)])`.
   - Se ti serve l'utente: `user_id: int = Depends(check_token)` come parametro.
+  - Se ti serve il token della richiesta (es. logout): `token_id: int = Depends(current_token)`. Fa la stessa verifica di `check_token` (401 compreso), ma restituisce l'id in `personal_access_tokens`.
   - Per bloccare la richiesta deve **sollevare** `HTTPException(401)`. Il valore restituito non blocca niente.
 - **Body**: un modello Pydantic per ogni body, in `schemas.py`. Le liste annidate richiedono un modello per l'elemento (es. `CartItem` dentro `PlaceOrder.cart`). Usa `Field(ge=1)` e `Field(min_length=1)` per le validazioni.
 - **Formato come Laravel**: i `decimal` vanno restituiti come stringa (`str(d.price)` → `"7.00"`). Dove Laravel usa `array_values`, restituisci `list(d.values())`.

@@ -13,14 +13,15 @@ from datetime import datetime, timezone
 
 bearer = HTTPBearer(auto_error=False)
 
-def check_token(cred: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)):
+def _verify_token(cred, db):
+    # Restituisce la riga del token (id, tokenable_id) o solleva 401
     if cred is None:
         raise HTTPException(status_code=401, detail="Unauthenticated.")
     token_id, sep, plain = cred.credentials.partition("|")         # già senza "Bearer "
-    
+
     check = db.execute(
         text(
-            "select tokenable_id, token from personal_access_tokens where id = :id"
+            "select id, tokenable_id, token from personal_access_tokens where id = :id"
         ),
         {
             'id': token_id
@@ -28,7 +29,20 @@ def check_token(cred: HTTPAuthorizationCredentials | None = Depends(bearer), db:
     ).first()
     if check is None or not hmac.compare_digest(check.token, hashlib.sha256(plain.encode()).hexdigest()):
         raise HTTPException(status_code=401, detail="Unauthenticated.")
-    return check.tokenable_id
+    return check
+
+def check_token(cred: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)):
+    # Dipendenza delle rotte protette: restituisce l'id dell'utente
+    return _verify_token(cred, db).tokenable_id
+
+def current_token(cred: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)):
+    # Come check_token, ma restituisce l'id del token usato nella richiesta (serve al logout)
+    return _verify_token(cred, db).id
+
+def revoke_token(db, token_id):
+    # Cancella un solo token, come currentAccessToken()->delete() di Sanctum
+    db.execute(text("DELETE FROM personal_access_tokens WHERE id = :id"), {"id": token_id})
+    db.commit()
 
 def hash_password(password):
     hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=12)).decode()

@@ -1,6 +1,6 @@
 ---
 name: e2e-frontend
-description: check del flusso software via browser, controllerà il comportamento di registrazione, login, lista ristoranti, consultazione menu, arrivo su Stripe, pagamento, e verifica della lista ordini dell'utente
+description: check del flusso software via browser, controllerà il comportamento di registrazione, login, lista ristoranti, consultazione menu, arrivo su Stripe, pagamento, verifica della lista ordini dell'utente e logout
 disable-model-invocation: true
 ---
 # Dall'iscrizione all'acquisto
@@ -59,6 +59,15 @@ sito, fino alla creazione dell'ordine e relativo pagamento su Stripe.
   ## Verifica ordine
   - il pagamento ha avuto buon esito, torna all'area personale
   - nel tab degli ordini compare l'ultimo ordine effettuato: piatto, quantità, prezzo e ristorante devono coincidere con il carrello
+
+  ## Logout
+  - prima del logout aggiungi un piatto al carrello da una pagina ristorante, e annota il valore di `token` nel sessionStorage
+  - clicca "Esci" nell'header
+    - il browser fa una chiamata `POST /api/user/logout` con risposta 200 (osservala dalle richieste di rete, non chiamarla tu)
+    - si viene rediretti a `http://localhost/login`
+    - nel sessionStorage non c'è più `token` e il carrello è vuoto
+  - rimetti il vecchio token nel sessionStorage e apri `http://localhost/account`: il token è stato cancellato anche sul backend, quindi si torna a `/login` e `token` sparisce di nuovo dal sessionStorage
+    - in questo passaggio compare l'alert "Utenza non valida", anche più volte: è un comportamento noto (TODO, task sul token scaduto), chiudilo e non considerarlo un errore
 
   ## Pulizia
   Al termine cancella le utenze create in questo giro, con i loro ordini e token, anche se il test fallisce. Non toccare le altre utenze `e2e_` presenti nel DB

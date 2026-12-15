@@ -36,6 +36,13 @@ in caso di login fallito, l'api risponderà con un 401 (o comunque un http code 
 
 Sotto il pulsante c'è il link "Non hai un account? Registrati" verso `/register` (`<Link>` di react-router).
 
+## Logout
+il pulsante "Esci" nell'header (`Layouts/Header.jsx`) chiama la rotta `POST /api/user/logout` (protetta da token, nessun body), che cancella il token anche sul backend:
+la risposta è `{"ok": "Logout effettuato"}`
+- a prescindere dall'esito della chiamata (anche se il token era già scaduto o il backend non risponde), il frontend chiude comunque la sessione nel browser: toglie `token` dal sessionStorage, svuota il carrello e porta a `/login`
+- in caso di errore non compare nessun alert: l'errore va solo in console
+- dopo il logout il vecchio token non vale più: se venisse riusato, le api rispondono 401 e si torna a `/login`
+
 ## Lista Ristoranti
 nel backend c'è la rotta `GET /api/restaurants/list`, la quale restituisce la lista 
 dei ristoranti presenti nel sistema. Questa api è protetta da token, quindi se non si spedisce nell'header `Authorization: Bearer <token>` il token generato prima, l'api risponderà sempre 401.
