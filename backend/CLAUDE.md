@@ -24,7 +24,7 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 |---|---|---|---|
 | `POST /user/register` | no | `{"username": email, "password", "name", "lastname"}` | `{"ok": "Utente registrato correttamente"}`; 409 se l'email esiste |
 | `POST /user/login` | no | `{"username": email, "password"}` | `{"token": "id\|plain"}` |
-| `GET /user/me` | Bearer | nessuno | `{"name", "lastname", "email"}` dell'utente del token |
+| `GET /user/me` | Bearer | nessuno | `{"user": {name, lastname, email}}` dell'utente del token |
 | `GET /restaurants/list` | Bearer | nessuno | `{"restaurants": [{id, type, name, address}]}` |
 | `GET /restaurants/{id}/menu` | Bearer | nessuno | `{"restaurant": {name, type, address, city, CAP}, "menu": [{id, category, dishes: [{id, name, price, price_id}]}]}`: `menu` è un **array**, non un oggetto |
 | `POST /order/place` | Bearer | `{"cart": [{price_id, quantity, ...}], "restaurant_id"}` | `{"url": "<stripe checkout>"}` |

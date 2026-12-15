@@ -12,11 +12,20 @@ const formatPrice = (price) => Number(price).toLocaleString('it-IT', {style: 'cu
 export default function Account(){
     const [activeTab, setActive] = useState('info');
     const [orders, setOrders] = useState([]);
+    const [user, setUser] = useState(null);
 
     useEffect(() => {
         api.get('/user/getorder')
         .then((res) => {
             setOrders(res.data.orders)
+        })
+        .catch((e) => {
+            console.log(e.response?.data)
+            alert("Utenza non valida")
+        });
+        api.get('/user/me')
+        .then((res) => {
+            setUser(res.data.user)
         })
         .catch((e) => {
             console.log(e.response?.data)
@@ -38,7 +47,16 @@ export default function Account(){
                 ))}
             </ul>
             <div className="border border-blue-300 p-4">
-                {activeTab === 'info' && <p>Qui andranno i tuoi dati.</p>}
+                {activeTab === 'info' && (
+                    <div>
+                        Utente: 
+                        <ul>
+                            <li>Nome: {user?.name}</li>
+                            <li>Cognome: {user?.lastname}</li>
+                            <li>Email: {user?.email}</li>
+                        </ul>
+                    </div>
+                )}
 
                 {activeTab === 'ordini' && (
                     orders?.length ===0 ? (

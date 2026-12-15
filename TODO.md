@@ -95,13 +95,13 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [x] Rotta `/` mancante (priorità 4)
 - [x] I miei ordini (priorità 3): tab Ordini in `/account` (`Pages/User/Account.jsx`) con piatti, ristorante e data
 - [x] I miei ordini (priorità 3): mostrare stato e totale nella tab Ordini
-- [ ] Area personale: tab Info con i dati dell'utente (`GET /user/me`)
+- [x] Area personale: tab Info con i dati dell'utente (`GET /user/me`)
 - [x] Sessione (priorità 4): pulsante logout (cancella token e carrello)
 - [x] Sessione (priorità 4): rotte protette, senza token → `/login` prima della chiamata
 - [x] Layout: `MainLayout` (loggato) e `GuestLayout` (login e registrazione) con header e footer
 - [ ] Layout: rotta `*` in `main.jsx` per le URL sconosciute, oggi pagina bianca
 - [ ] Layout: `h-screen` → `min-h-[70vh]` in Login, Register, Ok e Ko, oggi la pagina scorre a vuoto
-- [ ] Sessione: con token scaduto (`api.js`) svuotare anche il carrello ed evitare l'alert prima del login
+- [ ] Sessione: con token scaduto (`api.js`) svuotare anche il carrello ed evitare l'alert prima del login (in `/account` oggi compare due volte, una per chiamata)
 - [ ] `Menu.jsx`: aprire la prima categoria del ristorante, oggi parte da `'primo'` e il menu appare vuoto finché non si clicca una tab
 - [ ] Ingredienti rimovibili (priorità 6): nel dettaglio piatto togliere gli ingredienti con `is_removerable`
 - [ ] Più avanti: ricerca e filtri nella lista ristoranti (tipo, città)

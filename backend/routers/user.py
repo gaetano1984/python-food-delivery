@@ -116,5 +116,5 @@ def user_me(user_id = Depends(check_token), db: Session = Depends(get_db)):
     ).first()
     if not result: 
         raise HTTPException(status_code=401, detail="Unauthorized")
-    return {"name": result.name, "lastname": result.lastname, "email": result.email};
+    return {"user": {"name": result.name, "lastname": result.lastname, "email": result.email}}
     

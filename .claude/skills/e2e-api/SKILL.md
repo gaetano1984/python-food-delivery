@@ -36,8 +36,8 @@ sito, fino alla creazione della sessione di pagamento su Stripe.
 ## Dati utente
 - la rotta GET /user/me, autorizzata col token ottenuto dalla login, restituisce i dati dell'utente a cui appartiene il token
 ### Possibili esiti
-- se il token è valido, l'api risponde con 200 e un oggetto del tipo `{"name": "Mario", "lastname": "Rossi", "email": "e2e_<timestamp>@test.it"}`
-- i tre valori devono coincidere con `name`, `lastname` e `username` inviati alla register; nella response non devono comparire altri campi (in particolare `password` e `id`)
+- se il token è valido, l'api risponde con 200 e un oggetto del tipo `{"user": {"name": "Mario", "lastname": "Rossi", "email": "e2e_<timestamp>@test.it"}}`
+- i tre valori dentro `user` devono coincidere con `name`, `lastname` e `username` inviati alla register; né in `user` né al primo livello devono comparire altri campi (in particolare `password` e `id`)
 - con il token di un secondo utente di test, l'api deve restituire i dati del secondo utente e non quelli del primo
 - se l'api viene contattata senza token o con un token non valido, risponde con 401
 
