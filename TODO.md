@@ -49,6 +49,32 @@
 - [ ] Assistente AI (passo 3): controllo della risposta: scartare i `dish_id` che non sono nel menu, `price_id` e totale presi dal DB, mai dall'AI
 - [ ] Assistente AI (passo 3): errori gestiti: senza chiave API → 503, errore o timeout di Claude → 502, senza bloccare il resto del sito
 - [ ] Assistente AI (passo 4): test `pytest` con la chiamata a Claude simulata: piatto inesistente scartato, totale corretto, 401 senza token
+- [ ] Ruoli A (Filament): migration con colonna `role` in `users`, `enum('customer','restaurateur','rider','admin')` con default `customer`
+- [ ] Ruoli A (Filament): `User implements FilamentUser`, `canAccessPanel()` vero per tutti tranne `customer` (oggi in locale entra chiunque, in produzione nessuno)
+- [ ] Ruoli A (Filament): comando `app:create-admin` che chiede nome, cognome, email e password e crea l'utente con `role = 'admin'`
+- [ ] Ruoli A: `POST /user/login` rifiuta chi non è `customer` con 401, la stessa risposta delle credenziali errate
+- [ ] Ruoli A: `check_token` rifiuta i token di utenti non `customer` (anche quelli emessi dal login Laravel su `:8001/api`)
+- [ ] Ruoli A: prova: cliente su `/admin` → 403, admin entra, login dal frontend con un admin → rifiutato
+- [ ] Ruoli B (Filament): migration pivot `restaurant_users(restaurant_id, user_id)` e relazioni `belongsToMany` in `Restaurant` e `User`
+- [ ] Ruoli B (Filament): risorsa Utenti, solo admin: crea ristoratori e rider, sceglie il ruolo, assegna i ristoranti ai ristoratori
+- [ ] Ruoli B (Filament): Policy per ristoranti, piatti, categorie, ingredienti, ordini e utenti secondo `ruoli.md`
+- [ ] Ruoli B (Filament): ristoratore: Ristoranti, Piatti e Ordini filtrati sui suoi ristoranti (`getEloquentQuery()`); chi crea un ristorante ne diventa gestore
+- [ ] Ruoli B (Filament): rider: nel menu del pannello vede solo Ordini
+- [ ] Ruoli C (Filament): migration: `shipping` nell'enum `orders.status` e colonna `rider_id` in `orders`
+- [ ] Ruoli C (Filament): transizioni di stato in un solo posto (model `Order`), `delivered` ed `error` mai modificabili; la select dello stato nella form offre solo le transizioni ammesse (sostituisce la voce "Filament (priorità 5)" sull'azione "segna come consegnato")
+- [ ] Ruoli C (Filament): rider: elenco con ordini liberi (`paid` senza rider), suoi in corso e storico delle sue consegne
+- [ ] Ruoli C (Filament): rider: azione "Prendi in consegna" con `UPDATE ... WHERE rider_id IS NULL` → `shipping`; se l'ordine è già preso, messaggio "ordine già preso da un altro rider"
+- [ ] Ruoli C (Filament): rider: azione "Consegnato" solo sui suoi ordini `shipping`
+- [ ] Ruoli C: `GET /user/getorder` restituisce anche lo stato `shipping`
+- [ ] Ruoli D (Filament): migration: indirizzo in `users` e copia in `orders`, con via, città, CAP e note per il rider
+- [ ] Ruoli D: `GET /user/me` restituisce anche l'indirizzo; `PUT /user/address` (protetta) lo salva
+- [ ] Ruoli D: `/order/place` rifiuta l'ordine se il profilo non ha l'indirizzo, altrimenti lo copia in `orders`
+- [ ] Ruoli D (Filament): indirizzo di consegna nel dettaglio ordine (rider e ristoratore)
+- [ ] Ruoli E (Filament): migration: colonna `is_active` in `restaurants`; "cancella" diventa "disattiva" per ristoratore e admin
+- [ ] Ruoli E: `/restaurants/list` e `/menu` escludono i ristoranti disattivati; `/order/place` rifiuta un ristorante disattivato
+- [ ] Ruoli E (Filament): annullamento (`→ error`) di un ordine `paid`/`shipping` con rimborso Stripe (dalla sessione al payment intent)
+- [ ] Ruoli E (Filament): alla disattivazione di un ristorante, i suoi ordini `paid`/`shipping` vengono annullati e rimborsati
+- [ ] Ruoli E (Filament): cancellazione di un ordine permessa solo se `placed` o `error`
 
 ## Refactor backend (main.py in moduli)
 Solo spostamento di codice: risposte e codici HTTP devono restare identici.
@@ -113,6 +139,9 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [ ] Assistente AI (passo 3): nel dettaglio ristorante, campo di testo sopra il menu con proposta (piatti, quantità, motivo, totale), stato di caricamento ed errore
 - [ ] Assistente AI (passo 3): pulsante "Aggiungi al carrello" che usa `CartContext`
 - [ ] Assistente AI (passo 3): avviso sugli allergeni (la proposta può contenere errori, chiedere conferma al ristorante); assistente nascosto se non è configurato
+- [ ] Ruoli C: tab Ordini in `/account`: stato `shipping` mostrato come "In consegna"
+- [ ] Ruoli D: `/account`: inserimento e modifica dell'indirizzo di consegna
+- [ ] Ruoli D: "Ordina" senza indirizzo nel profilo manda a `/account` con un messaggio, senza chiamare `/order/place`
 
 ## Specifiche (frontend/CLAUDE.md)
 - [x] `backend/CLAUDE.md` e `frontend/CLAUDE.md`: la risposta di `/menu` contiene anche `restaurant`
@@ -124,6 +153,8 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [x] Register: spec allineata su `lastname`
 - [ ] Ingredienti rimovibili (priorità 6): dove salvare le scelte, metadati Stripe o JSON in `orders.order`?
 - [ ] Assistente AI (passo 3): descrivere `POST /api/assistant/suggest` e il comportamento in pagina qui e in `backend/CLAUDE.md`; decidere come il frontend sa se l'assistente è attivo
+- [x] Ruoli utente: chiudere i punti aperti in `ruoli.md`, poi spezzarlo in passi nei gruppi Backend/Frontend
+- [ ] Ruoli A-E: a ogni blocco aggiornare `CLAUDE.md` (Schema DB, Autenticazione), `backend/CLAUDE.md` (contratti API) e `frontend/CLAUDE.md`
 - [ ] Area personale: descrivere `/account`, `GET /user/getorder` e i due layout qui e in `backend/CLAUDE.md`
 
 ## Infrastruttura
@@ -134,4 +165,5 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [ ] CI (priorità 2): workflow GitHub Actions che esegue i test a ogni push (primo pezzo della pipeline AWS)
 - [ ] Assistente AI (passo 3): account Claude Console con poco credito e limite di spesa (l'abbonamento Pro non copre le API)
 - [ ] Assistente AI (passo 3): `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` in `.env`, `.env.example` (chiave vuota) e `docker-compose.yaml`; poi `docker compose up -d api`
+- [ ] Ruoli A: README, sezione Avvio: `app:create-admin` al posto di `make:filament-user`
 - [ ] Più avanti: deploy su AWS (piano in `terraform.md`)
