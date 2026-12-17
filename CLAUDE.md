@@ -9,10 +9,25 @@ Codice, testi UI e commenti sono in italiano.
 |---|---|---|
 | `frontend/` | React 18, Vite 6, Tailwind 4, react-router 7, zod, axios | SPA per il cliente (spec in `frontend/CLAUDE.md`) |
 | `backend/` | FastAPI, SQLAlchemy 2 (`text()`), pymysql, bcrypt, stripe; gestito con `uv` | **API usata dal frontend** (regole in `backend/CLAUDE.md`) |
-| `filament/` | Laravel 13, Filament 5, Sanctum | Pannello admin e **proprietario dello schema DB** |
+| `filament/` | Laravel 13, Filament 5, Sanctum | **Backoffice** per admin, ristoratori e rider (ruoli in `ruoli.md`) e **proprietario dello schema DB** |
 | `nginx/` | `default.conf` | Reverse proxy sulla porta 80 |
 
 Tutto gira con Docker Compose e condivide un MySQL (`db`), database **`filament`**.
+
+### Com'è nato
+
+1. All'inizio era un monolite Laravel + Filament su XAMPP, con le view React servite da Laravel tramite Inertia.
+2. Poi è stato diviso in 4 container, uno per servizio (frontend, api, filament, nginx), più il DB.
+3. Le API del frontend sono state riscritte in FastAPI e ora vivono **solo** nel container `api`.
+4. Laravel è rimasto per il backoffice e lo schema DB.
+
+Le API Laravel del monolite (`filament/routes/api.php`, `AuthController`, `RestaurantController`) restano nel codice **solo come riferimento** del porting: vanno disattivate e non si usano né si estendono.
+
+### Chi scrive sul DB
+
+- **FastAPI** scrive solo ciò che fa il cliente: registrazione, token (login/logout), indirizzo, creazione dell'ordine (`placed`). In più il webhook Stripe porta l'ordine da `placed` a `paid` o `error`.
+- **Filament** scrive tutto il resto: catalogo (ristoranti, piatti, categorie, ingredienti), utenti dello staff e ruoli, e ogni altro cambio di stato degli ordini.
+- Una funzionalità nuova che scrive sul DB va nel backend del suo lato: se non è un'azione del cliente, è di Filament.
 
 ## Instradamento
 
@@ -21,7 +36,7 @@ Tutto gira con Docker Compose e condivide un MySQL (`db`), database **`filament`
 | `http://localhost/` | nginx → Vite (`frontend:5173`, HMR) |
 | `http://localhost/api/...` | nginx → FastAPI (`api:8000`). `proxy_pass` ha lo **slash finale**, quindi `/api` viene tolto: `/api/user/login` arriva a FastAPI come `/user/login` |
 | `http://localhost:8000` | FastAPI diretto (Postman, `/docs`) |
-| `http://localhost:8001` | Laravel/Filament diretto (pannello admin) |
+| `http://localhost:8001` | Laravel/Filament diretto (backoffice su `/admin`) |
 
 - Il frontend va aperto da `http://localhost/`, **mai da `:5173`**: da lì `/api` arriva a Vite, che risponde con `index.html`.
 - In `nginx/default.conf` il blocco `/api/` verso Laravel è commentato. Per tornare a Laravel: `proxy_pass http://filament:8001;` **senza** slash finale, perché Laravel si aspetta il prefisso `/api`.

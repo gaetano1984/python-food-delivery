@@ -54,6 +54,7 @@
 - [ ] Ruoli A (Filament): comando `app:create-admin` che chiede nome, cognome, email e password e crea l'utente con `role = 'admin'`
 - [ ] Ruoli A: `POST /user/login` rifiuta chi non è `customer` con 401, la stessa risposta delle credenziali errate
 - [ ] Ruoli A: `check_token` rifiuta i token di utenti non `customer` (anche quelli emessi dal login Laravel su `:8001/api`)
+- [ ] Ruoli A (Filament): disattivare le API Laravel del monolite (`routes/api.php` non caricato o rotte commentate), tenendo i controller come riferimento del porting
 - [ ] Ruoli A: prova: cliente su `/admin` → 403, admin entra, login dal frontend con un admin → rifiutato
 - [ ] Ruoli B (Filament): migration pivot `restaurant_users(restaurant_id, user_id)` e relazioni `belongsToMany` in `Restaurant` e `User`
 - [ ] Ruoli B (Filament): risorsa Utenti, solo admin: crea ristoratori e rider, sceglie il ruolo, assegna i ristoranti ai ristoratori
