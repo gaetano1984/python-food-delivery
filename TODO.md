@@ -36,7 +36,7 @@
 - [x] I miei ordini (priorità 3): `GET /user/getorder`: aggiungere `status` e totale, ordini dal più recente, `price` come stringa (come in `/menu`)
 - [x] Area personale: `GET /user/me` protetto con nome, cognome ed email dell'utente
 - [x] Sessione: `POST /user/logout` che cancella il token da `personal_access_tokens` (oggi "Esci" lo toglie solo dal browser)
-- [ ] Filament (priorità 5): risorsa Ordini con lista, filtro per stato, azione "segna come consegnato"
+- [x] Filament (priorità 5): risorsa Ordini con lista e filtro per stato (l'azione "segna come consegnato" è in Ruoli C)
 - [ ] Filament (priorità 5): widget dashboard con ordini e incasso del giorno
 - [ ] Filament (più avanti): upload delle immagini di piatti e ristoranti (poi su S3)
 - [x] Pulizia (passo 1): cancellare `backend/__main.py` e i riferimenti in `CLAUDE.md` e `backend/CLAUDE.md`
@@ -61,8 +61,8 @@
 - [ ] Ruoli B (Filament): Policy per ristoranti, piatti, categorie, ingredienti, ordini e utenti secondo `ruoli.md`
 - [ ] Ruoli B (Filament): ristoratore: Ristoranti, Piatti e Ordini filtrati sui suoi ristoranti (`getEloquentQuery()`); chi crea un ristorante ne diventa gestore
 - [ ] Ruoli B (Filament): rider: nel menu del pannello vede solo Ordini
-- [ ] Ruoli C (Filament): migration: `shipping` nell'enum `orders.status` e colonna `rider_id` in `orders`
-- [ ] Ruoli C (Filament): transizioni di stato in un solo posto (model `Order`), `delivered` ed `error` mai modificabili; la select dello stato nella form offre solo le transizioni ammesse (sostituisce la voce "Filament (priorità 5)" sull'azione "segna come consegnato")
+- [ ] Ruoli C (Filament): migration: `shipping` nell'enum `orders.status` e colonna `rider_id` in `orders`; aggiungere `shipping` anche al filtro per stato della tabella Ordini
+- [ ] Ruoli C (Filament): transizioni di stato in un solo posto (model `Order`), `delivered` ed `error` mai modificabili; la select dello stato nella form offre solo le transizioni ammesse
 - [ ] Ruoli C (Filament): rider: elenco con ordini liberi (`paid` senza rider), suoi in corso e storico delle sue consegne
 - [ ] Ruoli C (Filament): rider: azione "Prendi in consegna" con `UPDATE ... WHERE rider_id IS NULL` → `shipping`; se l'ordine è già preso, messaggio "ordine già preso da un altro rider"
 - [ ] Ruoli C (Filament): rider: azione "Consegnato" solo sui suoi ordini `shipping`
@@ -166,5 +166,6 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [ ] CI (priorità 2): workflow GitHub Actions che esegue i test a ogni push (primo pezzo della pipeline AWS)
 - [ ] Assistente AI (passo 3): account Claude Console con poco credito e limite di spesa (l'abbonamento Pro non copre le API)
 - [ ] Assistente AI (passo 3): `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` in `.env`, `.env.example` (chiave vuota) e `docker-compose.yaml`; poi `docker compose up -d api`
+- [x] Skill `e2e-frontend`: browser visibile e pausa di 2-3 secondi dopo ogni controllo
 - [ ] Ruoli A: README, sezione Avvio: `app:create-admin` al posto di `make:filament-user`
 - [ ] Più avanti: deploy su AWS (piano in `terraform.md`)

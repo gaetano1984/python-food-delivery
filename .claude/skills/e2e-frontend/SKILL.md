@@ -9,6 +9,9 @@ sito, fino alla creazione dell'ordine e relativo pagamento su Stripe.
   - per le utenze di test e la loro pulizia, segui la sezione "Dati di test" del `CLAUDE.md`
   - il sito si apre da `http://localhost`, non chiamare mai le api, usa solo le pagine
   - guida il browser con Playwright (`playwright-core`, usando il Chrome già installato), da installare nella cartella temporanea e mai nel progetto
+  - apri il browser **visibile**: `chromium.launch({ channel: 'chrome', headless: false, slowMo: 500 })`, così si vede tutta l'esecuzione
+  - fai una pausa di 2-3 secondi dopo ogni controllo, per seguire il test a occhio
+  - a fine test lascia la pagina aperta qualche secondo prima di chiudere il browser
 
 ## Login
  - vai alla pagina `http://localhost`
