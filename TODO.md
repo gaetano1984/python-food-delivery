@@ -37,7 +37,7 @@
 - [x] Area personale: `GET /user/me` protetto con nome, cognome ed email dell'utente
 - [x] Sessione: `POST /user/logout` che cancella il token da `personal_access_tokens` (oggi "Esci" lo toglie solo dal browser)
 - [x] Filament (priorità 5): risorsa Ordini con lista e filtro per stato (l'azione "segna come consegnato" è in Ruoli C)
-- [ ] Filament (priorità 5): widget dashboard con ordini e incasso del giorno
+- [x] Filament (priorità 5): widget dashboard con ordini e incasso del giorno
 - [ ] Filament (più avanti): upload delle immagini di piatti e ristoranti (poi su S3)
 - [x] Pulizia (passo 1): cancellare `backend/__main.py` e i riferimenti in `CLAUDE.md` e `backend/CLAUDE.md`
 - [ ] Dati demo (passo 2): `DemoSeeder` Laravel con 2-3 ristoranti e 10-15 piatti con descrizione, categoria e ingredienti (`is_allergen`/`allergen_type` compilati), collegati ai ristoranti; rilanciabile senza creare doppioni
@@ -61,11 +61,13 @@
 - [ ] Ruoli B (Filament): Policy per ristoranti, piatti, categorie, ingredienti, ordini e utenti secondo `ruoli.md`
 - [ ] Ruoli B (Filament): ristoratore: Ristoranti, Piatti e Ordini filtrati sui suoi ristoranti (`getEloquentQuery()`); chi crea un ristorante ne diventa gestore
 - [ ] Ruoli B (Filament): rider: nel menu del pannello vede solo Ordini
+- [ ] Ruoli B (Filament): widget `DashboardOrders`: l'admin vede ordini e incasso di tutti, il ristoratore solo dei suoi ristoranti, al rider il widget non compare (`canView()`)
 - [ ] Ruoli C (Filament): migration: `shipping` nell'enum `orders.status` e colonna `rider_id` in `orders`; aggiungere `shipping` anche al filtro per stato della tabella Ordini
 - [ ] Ruoli C (Filament): transizioni di stato in un solo posto (model `Order`), `delivered` ed `error` mai modificabili; la select dello stato nella form offre solo le transizioni ammesse
 - [ ] Ruoli C (Filament): rider: elenco con ordini liberi (`paid` senza rider), suoi in corso e storico delle sue consegne
 - [ ] Ruoli C (Filament): rider: azione "Prendi in consegna" con `UPDATE ... WHERE rider_id IS NULL` → `shipping`; se l'ordine è già preso, messaggio "ordine già preso da un altro rider"
 - [ ] Ruoli C (Filament): rider: azione "Consegnato" solo sui suoi ordini `shipping`
+- [ ] Ruoli C (Filament): widget `DashboardOrders`: contare anche gli ordini `shipping` nell'incasso
 - [ ] Ruoli C: `GET /user/getorder` restituisce anche lo stato `shipping`
 - [ ] Ruoli D (Filament): migration: indirizzo in `users` e copia in `orders`, con via, città, CAP e note per il rider
 - [ ] Ruoli D: `GET /user/me` restituisce anche l'indirizzo; `PUT /user/address` (protetta) lo salva

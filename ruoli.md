@@ -86,6 +86,16 @@ Stati: `placed → paid → shipping → delivered`, più `error`. `shipping` è
 - Un ristorante non si cancella davvero: si **disattiva**. Sparisce dal sito, mentre piatti e storico ordini restano intatti.
 - Alla disattivazione, gli ordini `paid` e `shipping` del ristorante passano a `error` e parte il rimborso Stripe.
 
+### Dashboard: ordini e incasso del giorno
+
+| Ruolo | Cosa vede |
+|---|---|
+| `admin` | Ordini e incasso di tutti i ristoranti |
+| `restaurateur` | Ordini e incasso solo dei propri ristoranti |
+| `rider` | Niente: il widget non compare |
+
+- L'incasso conta gli ordini `paid`, `shipping` e `delivered`. `placed` ed `error` sono esclusi.
+
 ### Indirizzo di consegna
 
 - Il cliente gestisce il proprio indirizzo nell'area personale del frontend (`/account`), con `PUT /user/address`.
