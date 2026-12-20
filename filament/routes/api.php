@@ -3,7 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
+/*Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
@@ -17,4 +17,4 @@ Route::group(['prefix' => 'restaurants', 'middleware' => 'auth:sanctum'], functi
 });
 Route::group(['prefix' => 'order', 'middleware' => 'auth:sanctum'], function(){
     Route::post('place', [\App\Http\Controllers\RestaurantController::class, "placeOrder"]);
-});
+});*/

@@ -54,8 +54,8 @@
 - [x] Ruoli A (Filament): comando `app:create-admin` che chiede nome, cognome, email e password e crea l'utente con `role = 'admin'`
 - [x] Ruoli A: `POST /user/login` rifiuta chi non è `customer` con 401, la stessa risposta delle credenziali errate
 - [x] Ruoli A: `check_token` rifiuta i token di utenti non `customer` (anche quelli emessi dal login Laravel su `:8001/api`)
-- [ ] Ruoli A (Filament): disattivare le API Laravel del monolite (`routes/api.php` non caricato o rotte commentate), tenendo i controller come riferimento del porting
-- [ ] Ruoli A: prova: cliente su `/admin` → 403, admin entra, login dal frontend con un admin → rifiutato
+- [x] Ruoli A (Filament): disattivare le API Laravel del monolite (`routes/api.php` non caricato o rotte commentate), tenendo i controller come riferimento del porting
+- [x] Ruoli A: prova: cliente su `/admin` resta alla pagina di login (Filament lo rifiuta già al login), admin entra, login dal frontend con un admin → rifiutato
 - [ ] Ruoli B (Filament): migration pivot `restaurant_users(restaurant_id, user_id)` e relazioni `belongsToMany` in `Restaurant` e `User`
 - [ ] Ruoli B (Filament): risorsa Utenti, solo admin: crea ristoratori e rider, sceglie il ruolo, assegna i ristoranti ai ristoratori
 - [ ] Ruoli B (Filament): Policy per ristoranti, piatti, categorie, ingredienti, ordini e utenti secondo `ruoli.md`
@@ -170,4 +170,5 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [ ] Assistente AI (passo 3): `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` in `.env`, `.env.example` (chiave vuota) e `docker-compose.yaml`; poi `docker compose up -d api`
 - [x] Skill `e2e-frontend`: browser visibile e pausa di 2-3 secondi dopo ogni controllo
 - [ ] Ruoli A: README, sezione Avvio: `app:create-admin` al posto di `make:filament-user`
+- [ ] Deploy: `APP_DEBUG=false` nel `.env` di Laravel in produzione (oggi è `true`: le pagine di errore mostrano file e stack trace)
 - [ ] Più avanti: deploy su AWS (piano in `terraform.md`)
