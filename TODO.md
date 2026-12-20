@@ -51,7 +51,7 @@
 - [ ] Assistente AI (passo 4): test `pytest` con la chiamata a Claude simulata: piatto inesistente scartato, totale corretto, 401 senza token
 - [x] Ruoli A (Filament): migration con colonna `role` in `users`, `enum('customer','restaurateur','rider','admin')` con default `customer`
 - [x] Ruoli A (Filament): `User implements FilamentUser`, `canAccessPanel()` vero per tutti tranne `customer` (oggi in locale entra chiunque, in produzione nessuno)
-- [ ] Ruoli A (Filament): comando `app:create-admin` che chiede nome, cognome, email e password e crea l'utente con `role = 'admin'`
+- [x] Ruoli A (Filament): comando `app:create-admin` che chiede nome, cognome, email e password e crea l'utente con `role = 'admin'`
 - [ ] Ruoli A: `POST /user/login` rifiuta chi non è `customer` con 401, la stessa risposta delle credenziali errate
 - [ ] Ruoli A: `check_token` rifiuta i token di utenti non `customer` (anche quelli emessi dal login Laravel su `:8001/api`)
 - [ ] Ruoli A (Filament): disattivare le API Laravel del monolite (`routes/api.php` non caricato o rotte commentate), tenendo i controller come riferimento del porting
