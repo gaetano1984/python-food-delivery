@@ -29,6 +29,16 @@ def _verify_token(cred, db):
     ).first()
     if check is None or not hmac.compare_digest(check.token, hashlib.sha256(plain.encode()).hexdigest()):
         raise HTTPException(status_code=401, detail="Unauthenticated.")
+    user = db.execute(
+        text(
+            "select role from users where id = :id"
+        ),
+        {
+            'id': check.tokenable_id
+        }
+    ).first()
+    if user is None or user.role != 'customer':
+        raise HTTPException(status_code=401, detail="Unauthenticated.")
     return check
 
 def check_token(cred: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)):
