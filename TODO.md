@@ -169,6 +169,6 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [ ] Assistente AI (passo 3): account Claude Console con poco credito e limite di spesa (l'abbonamento Pro non copre le API)
 - [ ] Assistente AI (passo 3): `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` in `.env`, `.env.example` (chiave vuota) e `docker-compose.yaml`; poi `docker compose up -d api`
 - [x] Skill `e2e-frontend`: browser visibile e pausa di 2-3 secondi dopo ogni controllo
-- [ ] Ruoli A: README, sezione Avvio: `app:create-admin` al posto di `make:filament-user`
+- [x] Ruoli A: README, sezione Avvio: `app:create-admin` al posto di `make:filament-user`
 - [ ] Deploy: `APP_DEBUG=false` nel `.env` di Laravel in produzione (oggi è `true`: le pagine di errore mostrano file e stack trace)
 - [ ] Più avanti: deploy su AWS (piano in `terraform.md`)

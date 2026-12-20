@@ -4,12 +4,15 @@ Chi può entrare nel frontend e chi nel pannello admin (Filament), e cosa può f
 
 ## Situazione attuale
 
-- La tabella `users` non ha un ruolo: tutti gli utenti sono uguali.
-- Chiunque si registri dal frontend può entrare nel pannello (`:8001/admin`) con le stesse credenziali. `User` non implementa `FilamentUser`, e in quel caso Filament lascia entrare tutti quando `APP_ENV=local`.
-- Con `APP_ENV` diverso da `local` (es. in produzione) Filament risponde 403 a **tutti**, admin compresi.
-- I token valgono per ogni rotta (`abilities = ["*"]`). `check_token` verifica che il token esista, non chi è l'utente.
-- `restaurants` non ha un legame con gli utenti.
-- Il primo utente del pannello si crea a mano con `php artisan make:filament-user` (README, sezione Avvio).
+Fatto (blocco A):
+- `users.role` esiste, con default `customer`.
+- Il pannello Filament accetta tutti tranne i clienti (`User::canAccessPanel()`); un cliente viene rimandato alla pagina di login.
+- Il login FastAPI e `check_token` accettano solo i clienti; agli altri rispondono 401.
+- Il primo admin si crea con `php artisan app:create-admin`.
+- Le API Laravel del monolite sono disattivate.
+
+Ancora da fare:
+- `restaurants` non ha un legame con gli utenti, e nel pannello non c'è ancora differenza tra admin, ristoratore e rider: vedono tutti tutto (blocco B).
 
 ## Decisioni
 

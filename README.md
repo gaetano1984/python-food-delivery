@@ -12,7 +12,8 @@ Il progetto nasce come evoluzione di una versione precedente interamente in Lara
 - Schema DB unico: le tabelle sono definite solo dalle migration Laravel; FastAPI le legge e scrive con query SQL esplicite (SQLAlchemy `text()`), senza duplicare i modelli.
 - Autenticazione condivisa: FastAPI genera i token nello stesso formato di Laravel Sanctum (`id|token`, salvati come hash SHA-256 in `personal_access_tokens`), quindi un token emesso da un backend è valido anche sull'altro.
 - Password compatibili: gli hash bcrypt di Laravel (`$2y$`) vengono convertiti nel formato atteso dalla libreria Python (`$2b$`) prima della verifica.
-- Reverse proxy: nginx espone tutto sulla porta 80 e instrada `/api` verso FastAPI; tornare alle API Laravel richiede di cambiare una sola riga di configurazione.
+- Reverse proxy: nginx espone tutto sulla porta 80 e instrada `/api` verso FastAPI. Le API Laravel del monolite sono disattivate e restano nel codice solo come riferimento del porting.
+- Ruoli: ogni utente ha un ruolo (`customer`, `restaurateur`, `rider`, `admin`). Il frontend accetta solo i clienti, il backoffice tutti gli altri (dettagli in `ruoli.md`).
 
 ## Containers
 
@@ -161,8 +162,10 @@ sequenceDiagram
 cp .env.example .env                    # inserire le chiavi Stripe di test
 cp filament/.env.example filament/.env  # STRIPE_SECRET: stessa chiave segreta di test
 docker compose up -d --build
-docker compose exec filament php artisan make:filament-user
+docker compose exec filament php artisan app:create-admin   # primo admin del backoffice
 ```
+
+`app:create-admin` chiede nome, cognome, email e password e crea un utente con ruolo `admin`. La registrazione dal sito crea solo clienti, che non possono entrare nel backoffice.
 
 Al primo avvio il container `filament` prepara Laravel da solo (dipendenze Composer, chiave applicativa, migration): può richiedere qualche minuto, l'avanzamento si segue con `docker compose logs -f filament`.
 

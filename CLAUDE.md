@@ -21,7 +21,7 @@ Tutto gira con Docker Compose e condivide un MySQL (`db`), database **`filament`
 3. Le API del frontend sono state riscritte in FastAPI e ora vivono **solo** nel container `api`.
 4. Laravel è rimasto per il backoffice e lo schema DB.
 
-Le API Laravel del monolite (`filament/routes/api.php`, `AuthController`, `RestaurantController`) restano nel codice **solo come riferimento** del porting: vanno disattivate e non si usano né si estendono.
+Le API Laravel del monolite (`filament/routes/api.php`, `AuthController`, `RestaurantController`) restano nel codice **solo come riferimento** del porting: le rotte di `api.php` sono commentate, quindi non rispondono più. Non si usano né si estendono.
 
 ### Chi scrive sul DB
 
@@ -39,7 +39,7 @@ Le API Laravel del monolite (`filament/routes/api.php`, `AuthController`, `Resta
 | `http://localhost:8001` | Laravel/Filament diretto (backoffice su `/admin`) |
 
 - Il frontend va aperto da `http://localhost/`, **mai da `:5173`**: da lì `/api` arriva a Vite, che risponde con `index.html`.
-- In `nginx/default.conf` il blocco `/api/` verso Laravel è commentato. Per tornare a Laravel: `proxy_pass http://filament:8001;` **senza** slash finale, perché Laravel si aspetta il prefisso `/api`.
+- In `nginx/default.conf` il blocco `/api/` verso Laravel è commentato, e le rotte di `filament/routes/api.php` sono disattivate: non si torna più alle API Laravel.
 - Per testare da Postman su Windows usa `127.0.0.1` invece di `localhost`: `localhost` passa dal relay WSL e può restituire risposte vecchie dopo un reload.
 
 ## Comandi
@@ -66,7 +66,13 @@ docker compose exec filament php artisan migrate
 
 ## Autenticazione
 
-I token sono **compatibili con Sanctum**: FastAPI li scrive e li legge in `personal_access_tokens` nello stesso formato di Laravel. Un token emesso da uno dei due backend vale anche sull'altro.
+I token sono **compatibili con Sanctum**: FastAPI li scrive e li legge in `personal_access_tokens` nello stesso formato di Laravel.
+
+**Ruoli** (decisioni in `ruoli.md`): `users.role` vale `customer|restaurateur|rider|admin`, default `customer`.
+- Frontend e API FastAPI sono **solo per i clienti**: il login rifiuta gli altri ruoli con lo stesso 401 delle credenziali errate, e `check_token` rifiuta i loro token con 401 `Unauthenticated.`.
+- Il backoffice Filament è per **tutti tranne i clienti** (`User::canAccessPanel()`): un cliente viene rimandato alla pagina di login.
+- Il primo admin si crea con `php artisan app:create-admin`. Il ruolo non è nei `$fillable` di `User`: si assegna solo in modo esplicito.
+
 
 - Al client si restituisce `"{id}|{plain}"`. `plain` è formato da 40 caratteri alfanumerici casuali più il CRC32 esadecimale (8 caratteri).
 - Nel DB si salva solo `sha256(plain)`, con `tokenable_type = 'App\Models\User'`.
@@ -79,6 +85,7 @@ Lo schema è definito **solo** dalle migration Laravel in `filament/database/mig
 
 I nomi sono irregolari, quindi controlla la migration prima di scrivere una query:
 - `dish` è al singolare (non `dishes`);
+- `users.role` è un enum (`customer|restaurateur|rider|admin`, default `customer`): la `INSERT` di FastAPI non lo nomina e i nuovi utenti nascono clienti;
 - `dish_categories.dish_category` contiene il nome della categoria;
 - la pivot `restaurant_dishes(restaurant_id, dishes_id)`;
 - `restaurants.CAP` è maiuscolo, e `ingredients.is_removerable` è scritto così;

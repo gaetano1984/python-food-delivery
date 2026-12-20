@@ -31,8 +31,8 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 | `POST /order/place` | Bearer | `{"cart": [{price_id, quantity, ...}], "restaurant_id"}` | `{"url": "<stripe checkout>"}` |
 
 Errori:
-- `POST /user/login`: 401 se le credenziali sono errate (stessa risposta per email inesistente e password sbagliata).
-- Rotte protette: 401 `{"detail": "Unauthenticated."}` se il token manca o non è valido.
+- `POST /user/login`: 401 `{"detail": "Unauthorized"}` se le credenziali sono errate **o se l'utente non è `customer`**. La risposta è la stessa in tutti i casi, così da fuori non si capisce se l'account esiste né che ruolo ha. Il controllo del ruolo sta prima di `issue_token`: chi viene rifiutato non riceve token.
+- Rotte protette: 401 `{"detail": "Unauthenticated."}` se il token manca, non è valido, appartiene a un utente non `customer` o a un utente cancellato.
 - `GET /restaurants/{id}/menu`: 404 se il ristorante non esiste.
 - 422 se il body non è valido (lo fa FastAPI da solo).
 
@@ -49,7 +49,7 @@ Errori:
   - Per leggere i risultati: `.mappings().all()` per una lista di dict, `.first()` per una riga sola.
   - Dopo INSERT/UPDATE serve `db.commit()` (la sessione ha `autocommit=False`).
   - Non usare `select *` nelle JOIN: più tabelle hanno `id`/`created_at`, quindi elenca le colonne.
-- **Auth**: `check_token` è una dipendenza, l'equivalente di `auth:sanctum`.
+- **Auth**: `check_token` è una dipendenza, l'equivalente di `auth:sanctum`. Oltre al token controlla che l'utente esista e sia `customer` (in `_verify_token`, quindi vale anche per `current_token`).
   - Password e token passano solo dalle funzioni di `auth.py`, mai da `bcrypt` o `personal_access_tokens` usati direttamente in una rotta:
     - `hash_password(password)` restituisce l'hash `$2y$`;
     - `verify_password(password, hashed)` restituisce `True`/`False`: riceve stringhe (l'`.encode()` lo fa la funzione) e il 401 lo solleva la rotta;
