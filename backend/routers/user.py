@@ -96,10 +96,12 @@ def register(item: Register, db: Session = Depends(get_db)):
 
 @router.post('/user/login')
 def login(item: Login, db: Session = Depends(get_db)):
-    result = db.execute(text("select id, password from users where email = :email"), {"email": item.username}).first()
+    result = db.execute(text("select id, password, role from users where email = :email"), {"email": item.username}).first()
     if not result:
         raise HTTPException(status_code=401, detail="Unauthorized")
     if not verify_password(item.password, result.password):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    if result.role != 'customer':
         raise HTTPException(status_code=401, detail="Unauthorized")
     token = issue_token(db, result.id)
     return {"token": token}
