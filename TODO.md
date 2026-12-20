@@ -49,8 +49,8 @@
 - [ ] Assistente AI (passo 3): controllo della risposta: scartare i `dish_id` che non sono nel menu, `price_id` e totale presi dal DB, mai dall'AI
 - [ ] Assistente AI (passo 3): errori gestiti: senza chiave API → 503, errore o timeout di Claude → 502, senza bloccare il resto del sito
 - [ ] Assistente AI (passo 4): test `pytest` con la chiamata a Claude simulata: piatto inesistente scartato, totale corretto, 401 senza token
-- [ ] Ruoli A (Filament): migration con colonna `role` in `users`, `enum('customer','restaurateur','rider','admin')` con default `customer`
-- [ ] Ruoli A (Filament): `User implements FilamentUser`, `canAccessPanel()` vero per tutti tranne `customer` (oggi in locale entra chiunque, in produzione nessuno)
+- [x] Ruoli A (Filament): migration con colonna `role` in `users`, `enum('customer','restaurateur','rider','admin')` con default `customer`
+- [x] Ruoli A (Filament): `User implements FilamentUser`, `canAccessPanel()` vero per tutti tranne `customer` (oggi in locale entra chiunque, in produzione nessuno)
 - [ ] Ruoli A (Filament): comando `app:create-admin` che chiede nome, cognome, email e password e crea l'utente con `role = 'admin'`
 - [ ] Ruoli A: `POST /user/login` rifiuta chi non è `customer` con 401, la stessa risposta delle credenziali errate
 - [ ] Ruoli A: `check_token` rifiuta i token di utenti non `customer` (anche quelli emessi dal login Laravel su `:8001/api`)
