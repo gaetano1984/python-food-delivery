@@ -29,8 +29,8 @@
 - [x] Pulizia: import inutilizzati (`Header`, `Text`, `declarative_base` + `Base`)
 - [x] Webhook Stripe (priorità 1): migration Laravel con colonna `stripe_session_id` in `orders`
 - [x] Webhook Stripe (priorità 1): `place_order` salva l'id della sessione Stripe nell'ordine
-- [ ] Webhook Stripe (priorità 1): `POST /stripe/webhook` con verifica firma (`STRIPE_WEBHOOK_SECRET` da env), `checkout.session.completed` → `status = 'paid'`
-- [ ] Webhook Stripe (priorità 1): prova in locale con la Stripe CLI (`stripe listen --forward-to localhost:8000/stripe/webhook`)
+- [x] Webhook Stripe (priorità 1): `POST /stripe/webhook` con verifica firma (`STRIPE_WEBHOOK_SECRET` da env), `checkout.session.completed` → `status = 'paid'`
+- [x] Webhook Stripe (priorità 1): prova in locale con la Stripe CLI (container `stripe` in `docker-compose.yaml`: `listen --events checkout.session.completed,checkout.session.expired --forward-to api:8000/stripe/webhook`)
 - [ ] Test (priorità 2): `pytest` + `TestClient`: login ok/401, rotte senza token → 401, registrazione duplicata → 409, carrello vuoto → 422
 - [x] I miei ordini (priorità 3): `GET /user/getorder` protetto, ordini dell'utente con piatti, quantità, ristorante e data
 - [x] I miei ordini (priorità 3): `GET /user/getorder`: aggiungere `status` e totale, ordini dal più recente, `price` come stringa (come in `/menu`)
@@ -164,7 +164,7 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [x] git init (+ `.gitignore` nella radice)
 - [x] Primo commit e push su `origin/main` (github.com/gaetano1984/python-food-delivery)
 - [x] filament/Dockerfile mancante (ricreato: php:8.4-cli + composer)
-- [ ] Webhook Stripe (priorità 1): `STRIPE_WEBHOOK_SECRET` in `.env`, `.env.example` e `docker-compose.yaml`
+- [x] Webhook Stripe (priorità 1): `STRIPE_WEBHOOK_SECRET` in `.env`, `.env.example` e `docker-compose.yaml`
 - [ ] CI (priorità 2): workflow GitHub Actions che esegue i test a ogni push (primo pezzo della pipeline AWS)
 - [ ] Assistente AI (passo 3): account Claude Console con poco credito e limite di spesa (l'abbonamento Pro non copre le API)
 - [ ] Assistente AI (passo 3): `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` in `.env`, `.env.example` (chiave vuota) e `docker-compose.yaml`; poi `docker compose up -d api`

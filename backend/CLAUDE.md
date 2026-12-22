@@ -14,7 +14,7 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 | `auth.py` | Tutta la compatibilità con Laravel: `bearer` (`HTTPBearer`), dipendenze `check_token` e `current_token`, `hash_password`, `verify_password`, `issue_token`, `revoke_token` |
 | `routers/user.py` | `POST /user/register`, `POST /user/login`, `GET /user/me`, `GET /user/getorder`, `POST /user/logout` |
 | `routers/restaurants.py` | `GET /restaurants/list`, `GET /restaurants/{id}/menu` |
-| `routers/order.py` | `POST /order/place` (qui andrà anche il webhook Stripe) |
+| `routers/order.py` | `POST /order/place`, `POST /stripe/webhook` (con la dipendenza `raw_body`) |
 
 - Le rotte si dichiarano **senza** `/api`: nginx toglie il prefisso. `FastAPI()` va creato senza `root_path`.
 
@@ -29,11 +29,13 @@ uvicorn carica `main:app` (`uvicorn main:app --reload`) con `/app` come cartella
 | `GET /restaurants/list` | Bearer | nessuno | `{"restaurants": [{id, type, name, address}]}` |
 | `GET /restaurants/{id}/menu` | Bearer | nessuno | `{"restaurant": {name, type, address, city, CAP}, "menu": [{id, category, dishes: [{id, name, price, price_id}]}]}`: `menu` è un **array**, non un oggetto |
 | `POST /order/place` | Bearer | `{"cart": [{price_id, quantity, ...}], "restaurant_id"}` | `{"url": "<stripe checkout>"}` |
+| `POST /stripe/webhook` | firma `Stripe-Signature` | evento Stripe (body grezzo) | `{"received": true}` |
 
 Errori:
 - `POST /user/login`: 401 `{"detail": "Unauthorized"}` se le credenziali sono errate **o se l'utente non è `customer`**. La risposta è la stessa in tutti i casi, così da fuori non si capisce se l'account esiste né che ruolo ha. Il controllo del ruolo sta prima di `issue_token`: chi viene rifiutato non riceve token.
 - Rotte protette: 401 `{"detail": "Unauthenticated."}` se il token manca, non è valido, appartiene a un utente non `customer` o a un utente cancellato.
 - `GET /restaurants/{id}/menu`: 404 se il ristorante non esiste.
+- `POST /stripe/webhook`: 400 se l'header `Stripe-Signature` manca o la firma non è valida.
 - 422 se il body non è valido (lo fa FastAPI da solo).
 
 `price_id` nei piatti del menu è obbligatorio: il carrello lo copia dal piatto e `/order/place` lo manda a Stripe.
@@ -62,7 +64,13 @@ Errori:
   - Per bloccare la richiesta deve **sollevare** `HTTPException(401)`. Il valore restituito non blocca niente.
 - **Body**: un modello Pydantic per ogni body, in `schemas.py`. Le liste annidate richiedono un modello per l'elemento (es. `CartItem` dentro `PlaceOrder.cart`). Usa `Field(ge=1)` e `Field(min_length=1)` per le validazioni.
 - **Formato come Laravel**: i `decimal` vanno restituiti come stringa (`str(d.price)` → `"7.00"`). Dove Laravel usa `array_values`, restituisci `list(d.values())`.
-- **Configurazione** solo da env (`DATABASE_URL`, `STRIPE_SECRET_KEY`, `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `FRONTEND_URL`), passate da `docker-compose.yaml`.
+- **Webhook Stripe** (`POST /stripe/webhook`): è l'unica scrittura sugli ordini che non nasce da un'azione del cliente.
+  - La firma si verifica sul **body grezzo**: lo legge la dipendenza `async def raw_body(request: Request) -> bytes`, mentre l'endpoint resta `def`. Un modello Pydantic o `request.json()` cambierebbero i byte e la firma non tornerebbe più.
+  - `StripeClient(STRIPE_SECRET_KEY).construct_event(payload, stripe_signature, STRIPE_WEBHOOK_SECRET)`; `SignatureVerificationError` o `ValueError` → `raise HTTPException(400)`.
+  - `checkout.session.completed` → `paid`, `checkout.session.expired` → `error`, con `UPDATE ... WHERE stripe_session_id = :sid AND status = 'placed'`: un evento ripetuto non cambia niente e uno stato già avanzato non torna indietro.
+  - Risponde **sempre 200**, anche per eventi ignorati o sessioni sconosciute: con un errore Stripe ritenta.
+  - In locale gli eventi arrivano dal container `stripe` (Stripe CLI, `listen --forward-to api:8000/stripe/webhook`). Il suo segreto `whsec_` va in `.env` come `STRIPE_WEBHOOK_SECRET`. Se gli eventi non arrivano: `docker compose restart stripe`.
+- **Configurazione** solo da env (`DATABASE_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `FRONTEND_URL`), passate da `docker-compose.yaml`.
 - Non nominare variabili come i tipi predefiniti (`list`, `id`, `dict`), che li nascondono.
 
 ## Errori ricorrenti
@@ -72,6 +80,10 @@ Errori:
 - `from routers.x import nome` richiede che `nome` esista in `routers/x.py`: per un nome diverso si usa `as` (`ImportError: cannot import name ...`).
 - Un modulo senza i suoi import fa cadere tutta l'API al reload (`NameError`): guarda i log, il traceback indica file e riga.
 - `FastApi` va scritto `FastAPI`.
+- `from stripe import StripeClient` crea solo il nome `StripeClient`, non `stripe`: `stripe.SignatureVerificationError` dà `NameError`. Un `except` è valutato solo quando arriva un'eccezione, quindi l'errore non esce al reload ma come 500 alla prima richiesta che fallisce.
+- `return HTTPException(...)` risponde 200 con l'oggetto dentro: le eccezioni si **sollevano** con `raise`.
+- Dentro un dict ogni coppia chiave-valore va separata da una virgola: una virgola mancante dà `SyntaxError` e fa cadere tutta l'API.
+- I nomi dei parametri SQL devono coincidere: `:ts` nella query vuole la chiave `'ts'` nel dict. `text()` si importa da `sqlalchemy`, non è un metodo della sessione (`db.text` non esiste).
 - Una stringa SQL senza `text()` dà `ArgumentError`. Il metodo è `fetchall()`, non `fetchAll()`.
 - Stringhe SQL spezzate su più righe: ogni pezzo deve finire con uno spazio.
 - `"App\Models\User"` in Python va scritto `"App\\Models\\User"` (`\U` è un escape).

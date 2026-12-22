@@ -1,6 +1,6 @@
 import os
-from stripe import StripeClient
-from fastapi import APIRouter, Depends
+from stripe import StripeClient, SignatureVerificationError
+from fastapi import APIRouter, Depends, Request, Header, HTTPException
 from schemas import PlaceOrder
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -11,6 +11,50 @@ import json
 
 router = APIRouter(tags=["Ordini"])
 
+async def raw_body(request: Request) -> bytes:
+    return await request.body()
+
+@router.post('/stripe/webhook')
+def stripe_webhook(payload: bytes = Depends(raw_body), stripe_signature: str | None = Header(default=None), db: Session = Depends(get_db)):
+    try:
+        if not stripe_signature: 
+            raise HTTPException(status_code=400)
+        event = StripeClient(os.getenv('STRIPE_SECRET_KEY')).construct_event(payload, stripe_signature, os.getenv('STRIPE_WEBHOOK_SECRET'))
+        if event.type == 'checkout.session.completed':
+            # cambiare ordine a paid
+            db.execute(
+                text(
+                    "update orders set status = :new_status, updated_at=:ts where stripe_session_id = :stripe_session_id and status = :status"
+                ),
+                {
+                    'stripe_session_id': event.data.object.id,
+                    'new_status': 'paid',
+                    'status': 'placed',
+                    'ts': datetime.now(timezone.utc).replace(tzinfo=None)
+                }
+            )
+            db.commit()
+        if event.type == 'checkout.session.expired':
+            # cambiare ordine a error
+            db.execute(
+                text(
+                    "update orders set status = :new_status, updated_at=:ts where stripe_session_id = :stripe_session_id and status = :status"
+                ),
+                {
+                    'stripe_session_id': event.data.object.id,
+                    'new_status': 'error',
+                    'status': 'placed',
+                    'ts': datetime.now(timezone.utc).replace(tzinfo=None)
+                }
+            )
+            db.commit()
+        return {"received": True}       
+        
+    except SignatureVerificationError:
+        raise HTTPException(status_code=400)
+    except ValueError:
+        raise HTTPException(status_code=400)
+        
 @router.post('/order/place')
 def place_order(item: PlaceOrder, user_id = Depends(check_token), db: Session = Depends(get_db)):
     line_items = []
