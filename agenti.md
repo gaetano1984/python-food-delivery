@@ -11,6 +11,7 @@ Vincolo di Claude Code: un subagent non può lanciare altri subagent. La regia s
 
 | Nome | Tipo | Compito |
 |---|---|---|
+| `start-task` | skill | prepara il task: spec approvata e test che falliscono |
 | `verify-task` | skill (regia) | lancia il flusso completo su una riga di `TODO.md` |
 | `check-task` | skill | lancia solo `task-checker`, per sapere a che punto è un task |
 | `task-checker` | agente | legge task e codice e dice se il task è implementato (ex agente `verify-task`) |
@@ -19,19 +20,47 @@ Vincolo di Claude Code: un subagent non può lanciare altri subagent. La regia s
 | `e2e-backoffice` | skill + agente | controlli nel pannello Filament |
 | `e2e-cleanup` | skill | pulizia dei dati di test |
 | `committer` | agente | crea il branch del task e fa il commit |
+| `docs-sync` | agente | scrive la spec del task (in `/start-task`) e la confronta con il codice (in `/verify-task`) |
+| `test-writer` | agente | scrive i test pytest dei task di backend |
+
+Gli agenti non si lanciano mai da soli: si usano solo tramite le skill (`/start-task`, `/verify-task`, `/check-task`).
+
+## Preparare un task: `/start-task <riga>`
+Vale per tutti i task. Si lancia prima di scrivere codice.
+
+| Tipo di task | Spec | Test |
+|---|---|---|
+| Backend FastAPI | `backend/CLAUDE.md` (contratto della rotta: body, risposte, errori) | pytest |
+| Frontend React | `frontend/CLAUDE.md` (comportamento della pagina) | nessuno, verificano le e2e |
+| Filament | `ruoli.md` per i ruoli, `filament/SPEC.md` per il resto | nessuno, verifica `e2e-backoffice` |
+
+`filament/CLAUDE.md` non si usa per le spec, perché lo genera Laravel Boost e può essere riscritto.
+
+1. `docs-sync` scrive la spec nel file giusto e mi mostra le differenze. Si va avanti solo quando sono d'accordo, e se chiedo modifiche le applica.
+2. Solo per i task di backend, `test-writer` scrive i test pytest, li lancia tutti e mi riepiloga cosa fallisce. Se un test passa già, si ferma e lo segnala: o il test non prova niente, o quella parte esiste già.
+3. Aggiunge `(spec ✓)` in fondo alla riga del task in `TODO.md`.
+4. Poi implemento io, e quando ho finito lancio `/verify-task`.
+
+- Se la riga ha già `(spec ✓)`, salta la spec e passa ai test: `test-writer` scrive solo quelli che mancano.
+- I test pytest girano sul MySQL del Docker, come le e2e: creano record `e2e_<timestamp>@test.it` e li cancellano alla fine del giro con una fixture. `e2e-cleanup` resta come rete di sicurezza.
+- Nella CI di GitHub servirà un MySQL con le migration Laravel prima di pytest.
 
 ## Avvio
 - Si lancia con `/verify-task <numero di riga di TODO.md>`, per esempio `/verify-task 131`.
 - Parte senza chiedere conferma, ma si ferma se la riga non è un task aperto (`- [ ]`): un titolo, una riga vuota o un task già spuntato.
 - Come prima cosa mostra il testo del task, perché i numeri di riga cambiano quando il file viene modificato.
+- Se la riga non ha `(spec ✓)`, si ferma e mi rimanda a `/start-task`.
 
 ## Ordine dei passi
-1. `task-checker` legge il task e il codice e dice se è implementato. Lavora in sola lettura e non spunta niente.
-2. Se il task non è implementato, il flusso si ferma: nessuna e2e.
-3. Se è implementato, partono le e2e della combinazione scelta, in sequenza.
-4. Se passano tutte, la regia spunta la riga in `TODO.md`.
-5. `e2e-cleanup` parte sempre alla fine, sia che il flusso sia passato sia che si sia fermato.
-6. `committer` prepara il commit e aspetta la mia conferma.
+1. `docs-sync` confronta il codice con la spec approvata in `/start-task`. Se non coincidono, si ferma e mi mostra la differenza: decido io se correggere il codice o la spec.
+2. `task-checker` legge il task e il codice e, per i task di backend, lancia i test pytest del task. Lavora in sola lettura e non spunta niente.
+3. Se il task non è implementato o un test fallisce, il flusso si ferma: nessuna e2e.
+4. Altrimenti partono le e2e della combinazione scelta, in sequenza.
+5. Se passano tutte, la regia spunta la riga in `TODO.md` e toglie `(spec ✓)`.
+6. `e2e-cleanup` parte sempre alla fine, sia che il flusso sia passato sia che si sia fermato.
+7. `committer` prepara il commit (spec, test e codice insieme) e aspetta la mia conferma.
+
+Al primo passo che fallisce il flusso si ferma.
 
 ## Quali e2e lanciare
 La regia sceglie la combinazione in base al task:
@@ -56,7 +85,7 @@ Gli agenti non si parlano tra loro: ogni report torna alla regia.
 - **`task-checker`:** `IMPLEMENTATO | NON IMPLEMENTATO`, con la motivazione: cosa c'è e cosa manca, con file e righe.
 
 ## Quando spuntare e quando fermarsi
-- Un task si spunta solo se il codice è implementato **e** tutte le e2e della combinazione sono passate.
+- Un task si spunta solo se codice e spec coincidono, il codice è implementato, i test pytest passano **e** tutte le e2e della combinazione sono passate.
 - Un errore di ambiente (container spento, Stripe CLI non avviato, connessione rifiutata) non conta come errore del task. Diventa un **warning** "ambiente non pronto": la regia si ferma, non spunta e chiede di verificare il sistema prima di rilanciare.
 - Quando il flusso si ferma, codice e `TODO.md` restano come sono. La regia mostra il report dell'agente che si è fermato e a che punto si è arrivati, per esempio "checker ✓, e2e-api ✗ al passo order/place".
 
@@ -84,7 +113,3 @@ Le altre operazioni git che modificano il repo le faccio io. Il divieto di commi
 
 ## Da verificare
 - Un agente può caricare una skill con `disable-model-invocation: true` tramite il campo `skills:` del suo frontmatter? Se non funziona, si toglie `disable-model-invocation` dalle skill e2e, visto che a lanciarle è sempre la regia.
-
-## Idee da approfondire
-- **`/start-task <riga>`**: prima del codice, `docs-sync` scrive il contratto del task nelle spec (che approvo io), poi `test-writer` scrive i test pytest che falliscono, poi si implementa finché passano. In `/verify-task`, `task-checker` può lanciare pytest e `docs-sync` controlla che spec e codice siano ancora allineati. Vale soprattutto per i task di backend. Prerequisito: la base dei test (`backend/tests/`).
-- **Harness**: un ciclo che sceglie un task "pronto", lo implementa con un agente `implementer`, lancia `/verify-task` e apre una pull request. Ha limiti su numero di task, spesa e tentativi, e si ferma al primo errore o warning. Va costruito dopo il flusso Agents.

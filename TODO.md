@@ -177,8 +177,12 @@ Decisioni in `agenti.md`.
 - [ ] `.claude/settings.json`: regole `deny` (`git push`, `git add .`/`-A`, `.env`, `git reset --hard`, `git checkout -- .`, `git merge`, `rm -rf`)
 - [ ] `CLAUDE.md`: paragrafo "Sviluppo con Claude Code" che rimanda ad `agenti.md`
 - [ ] Prova del flusso su un task frontend piccolo (es. rotta `*` in `main.jsx`) e su uno di Filament
-- [ ] Da approfondire: skill `/start-task <riga>` (spec → test → implementazione) con gli agenti `docs-sync` (modalità spec e modalità verifica) e `test-writer`; prerequisito il task "Test (priorità 2)"
-- [ ] Da approfondire: harness/demone che implementa i task in ciclo (agente `implementer`, task "pronti", limiti di spesa e tentativi, pull request da rivedere)
+- [ ] Base dei test pytest su MySQL del Docker: `backend/tests/`, fixture che crea e cancella i record `e2e_<timestamp>@test.it` (coincide con "Test (priorità 2)")
+- [ ] Agente `docs-sync`: modalità spec (scrive nel file giusto, mostra le differenze, applica le mie modifiche) e modalità verifica (confronto codice/spec)
+- [ ] Agente `test-writer`: test pytest per i task di backend, lancio di tutti i test e riepilogo di cosa fallisce, stop se uno passa già
+- [ ] Skill `start-task`: spec con `docs-sync`, test con `test-writer` (solo backend), marcatore `(spec ✓)` sulla riga; se il marcatore c'è già salta la spec
+- [ ] `filament/SPEC.md`: creare il file per le spec di Filament che non riguardano i ruoli
+- [ ] Skill `verify-task`: stop se manca `(spec ✓)`; `docs-sync` (verifica) come primo passo; `task-checker` lancia anche pytest; alla spunta toglie `(spec ✓)`
 
 ## Infrastruttura
 - [x] git init (+ `.gitignore` nella radice)
