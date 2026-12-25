@@ -151,6 +151,79 @@ Una risorsa alla volta; il SQL resta `text()` dentro i repository (il passaggio 
 - [ ] Copertura finale sopra l'80% su `services/` e `routers/`
 - [ ] CI (priorità 2, Infrastruttura): workflow GitHub Actions che lancia `uv run pytest` (Docker disponibile sui runner `ubuntu-latest`)
 
+## Pratica Python: altre attività (backend)
+Ordine consigliato: Tooling → sezione «Test e refactor» → Typing → Filtri → Stato ordine → Orari → Recensioni → Cache → Async.
+Regole: lo schema si cambia solo con migration Laravel; FastAPI scrive solo azioni del cliente (`CLAUDE.md`, «Chi scrive sul DB»); ogni modifica ai contratti va in `backend/CLAUDE.md` e `frontend/CLAUDE.md`; ogni attività ha i suoi test pytest.
+Scartati per ora: upload immagini lato Python, WebSocket per il tracking, email con coda, export CSV.
+
+### Tooling
+- [ ] `uv add --dev ruff`; `[tool.ruff]` in `pyproject.toml` (`line-length`, `target-version = "py312"`, regole `E,F,I,UP,B,SIM`)
+- [ ] `uv run ruff check --fix .` e `uv run ruff format .` in un commit a parte, solo formattazione (risposte identiche)
+- [ ] `.githooks/pre-commit`: aggiungere `ruff check` sui `.py` in stage, nel container `api` come il controllo di sintassi
+- [ ] `backend/CLAUDE.md`: comandi ruff nella sezione comandi
+
+### Typing (mypy strict graduale)
+Dopo la fase 3 del refactor, quando esistono `domain/`, `services/` e `repositories/`.
+- [ ] `uv add --dev mypy`; `[tool.mypy]` con `strict = true` solo per `domain.*`, `services.*`, `repositories.*` (`[[tool.mypy.overrides]]`), il resto con `ignore_errors`
+- [ ] `domain/`: dataclass completamente tipizzate, `Literal`/`StrEnum` per i valori fissi
+- [ ] `services/` e `repositories/`: tipi su tutti i parametri e ritorni, `Protocol` dei repository verificati da mypy (i fake dei test compresi)
+- [ ] Rotte: `Annotated[Session, Depends(get_db)]` e alias riusabili (`DbSession`, `CurrentUserId`) al posto di `= Depends(...)`
+- [ ] Risposte tipizzate con modelli Pydantic (`response_model`) che rispettano la forma JSON di oggi; test di fase 2 verdi
+- [ ] `strict` esteso a `routers.*`, `auth.py`, `db.py`; zero errori con `uv run mypy .`
+- [ ] mypy nel pre-commit e nella CI
+
+### Filtri e paginazione su `GET /restaurants/list`
+- [ ] Spec: query `q` (nome, LIKE), `type`, `city`, `page` (≥1, default 1), `per_page` (1-50, default 12), `sort` (`name`|`-name`); risposta `{"restaurants": [...], "total", "page", "per_page", "pages"}` (chiave `restaurants` invariata, campi in più); in `backend/CLAUDE.md` e `frontend/CLAUDE.md`
+- [ ] `schemas.py`: `RestaurantFilters` (Pydantic, `Annotated` + `Field`) usato con `Depends()`; valori fuori range → 422
+- [ ] Repository: query costruita in modo dinamico con parametri bind (mai f-string con i valori), `COUNT(*)` per il totale, `LIMIT/OFFSET`; `sort` su whitelist
+- [ ] Test: ogni filtro, combinazioni, pagina oltre l'ultima → lista vuota, `per_page=0`/`51` → 422, `sort` non ammesso → 422, `q` con `%` e `_` trattati come testo
+- [ ] Frontend: collega il punto «Più avanti: ricerca e filtri nella lista ristoranti» (barra di ricerca del layout nuovo, select tipo/città, paginazione)
+
+### Stato dell'ordine con Enum
+- [ ] `domain/order_status.py`: `class OrderStatus(StrEnum)` con `placed, paid, shipping, delivered, error` (`shipping` arriva con Ruoli C)
+- [ ] Webhook Stripe, `place_order` e `getorder` usano `OrderStatus` al posto delle stringhe
+- [ ] Test che confronta `OrderStatus` con i valori dell'enum MySQL (`information_schema.COLUMNS.COLUMN_TYPE` di `orders.status`): fallisce se Laravel aggiunge uno stato e Python no
+- [ ] Il webhook porta a `paid`/`error` solo da `placed` (`UPDATE ... WHERE status = 'placed'`); evento ripetuto → nessun cambio, risposta 200 (idempotenza), con test
+
+### Orari di apertura
+- [ ] Migration Laravel: tabella `restaurant_opening_hours(id, restaurant_id, weekday tinyint 1-7, opens_at time, closes_at time)`, più fasce per giorno; `closes_at < opens_at` = chiusura dopo mezzanotte
+- [ ] Filament: orari nella form del ristorante (Repeater), validazione `opens_at != closes_at`
+- [ ] `services/opening_hours.py`: `is_open(hours, now: datetime) -> bool` puro, con `zoneinfo.ZoneInfo("Europe/Rome")`; gestisce la fascia dopo mezzanotte (domenica 19:00-01:00 è aperto lunedì alle 00:30)
+- [ ] Orologio iniettabile (`Clock` come `Protocol` o funzione `now` passata con `Depends`) per testare orari fissi
+- [ ] `/restaurants/list` e `/menu`: campo `is_open` e orari del giorno; ristorante senza orari → `is_open: false`
+- [ ] `/order/place`: ristorante chiuso → 409 `{"detail": "Ristorante chiuso"}`, nessun ordine e nessuna chiamata Stripe
+- [ ] Test unitari di `is_open` con `parametrize` (prima/dopo l'apertura, a cavallo di mezzanotte, cambio ora legale di marzo e ottobre) e test API del 409
+- [ ] Frontend: badge «Aperto ora»/«Chiuso» con i dati veri, pulsante «Ordina» disattivato se chiuso; contratti aggiornati
+
+### Recensioni
+- [ ] Migration Laravel: `reviews(id, user_id, restaurant_id, order_id, rating tinyint 1-5, text varchar(1000) null, is_hidden bool default false, timestamps)`, `unique(user_id, restaurant_id)`
+- [ ] `POST /restaurants/{id}/reviews` (protetta): body `{rating, text}` validato (rating 1-5, testo senza solo spazi, max 1000); permessa solo con un ordine `paid` o `delivered` dell'utente su quel ristorante → altrimenti 403; seconda recensione → 409; ristorante inesistente → 404
+- [ ] `GET /restaurants/{id}/reviews` (protetta): paginata come `/list`, dalla più recente, esclude `is_hidden`, nome del cliente abbreviato (`Mario R.`)
+- [ ] `/restaurants/list` e `/menu`: `rating_avg` (una cifra decimale, stringa come i prezzi, `null` se nessuna) e `rating_count`, calcolati solo sulle recensioni visibili
+- [ ] Filament: risorsa Recensioni (admin tutte, ristoratore solo dei suoi ristoranti dopo Ruoli B) con azione «Nascondi»
+- [ ] Test: 403 senza ordine, 403 con ordine solo `placed`, 409 doppia, recensione nascosta esclusa da lista e media, 422 con `parametrize`
+- [ ] Frontend: stelle e media nella card del ristorante; sezione recensioni nel dettaglio; form nella tab Ordini di `/account` per i ristoranti già ordinati; contratti aggiornati
+
+### Cache Redis con decoratore e context manager
+- [ ] Container `redis` in `docker-compose.yaml`, `REDIS_URL` in env; `uv add redis`
+- [ ] `cache.py`: decoratore `@cached(ttl=60, key="menu:{restaurant_id}")` scritto a mano con `functools.wraps`, chiave costruita dagli argomenti, serializzazione JSON; con Redis spento chiama la funzione senza cache e logga un avviso (il sito non si blocca)
+- [ ] `@cached` sui metodi del service per lista ristoranti e menu (non sulle rotte, che dipendono dal token)
+- [ ] Invalidazione: il catalogo lo scrive Filament, quindi TTL breve + observer Laravel su `Restaurant`/`Dish`/`DishCategory` che cancella le chiavi `menu:*` e `restaurants:*` (stesso Redis)
+- [ ] `db.py` o `services/`: context manager `transaction(session)` (`contextlib.contextmanager`) con commit/rollback; `place_order` e `register` lo usano al posto dei `db.commit()` sparsi
+- [ ] Test: seconda chiamata servita dalla cache (repository finto che conta le chiamate), scadenza del TTL, Redis non raggiungibile → risposta corretta senza cache, rollback del context manager su eccezione
+- [ ] Quando si passa ad async: versione `async` del decoratore (`inspect.iscoroutinefunction`) e `asynccontextmanager`
+
+### Async end-to-end
+Ultima attività: richiede il refactor completato e i test verdi.
+- [ ] `uv add sqlalchemy[asyncio] asyncmy` (o `aiomysql`); `DATABASE_URL` con `mysql+asyncmy://`
+- [ ] `db.py`: `create_async_engine`, `async_sessionmaker`, `get_db` asincrono
+- [ ] Repository `async def` con `await session.execute(text(...))`; `Protocol` aggiornati; service `async`
+- [ ] Rotte `async def`; le chiamate Stripe (libreria sincrona) con `await asyncio.to_thread(...)`; bcrypt (lento, CPU) anche in `to_thread`
+- [ ] `asyncio.gather` dove ha senso (es. menu: ristorante e piatti), con una sessione per query (una `AsyncSession` non si usa in parallelo)
+- [ ] Test: `uv add --dev pytest-asyncio`, fixture asincrone, `httpx.AsyncClient` con `ASGITransport`; tutti i test di fase 2 verdi
+- [ ] Confronto prima/dopo con un piccolo carico (`uv run --with locust` o `hey`) e risultati annotati qui
+- [ ] `backend/CLAUDE.md`: struttura e regole aggiornate (async ovunque, niente chiamate bloccanti nelle rotte)
+
 ## Frontend (React)
 - [x] `[id].jsx`: leggere le info del ristorante dalla risposta di /menu (stato `props`)
 - [x] `[id].jsx`: rinominare lo stato `props` in `restaurant` (init `null`, un solo `{restaurant && ...}`)
