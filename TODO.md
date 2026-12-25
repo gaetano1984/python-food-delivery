@@ -78,6 +78,13 @@
 - [ ] Ruoli E (Filament): annullamento (`→ error`) di un ordine `paid`/`shipping` con rimborso Stripe (dalla sessione al payment intent)
 - [ ] Ruoli E (Filament): alla disattivazione di un ristorante, i suoi ordini `paid`/`shipping` vengono annullati e rimborsati
 - [ ] Ruoli E (Filament): cancellazione di un ordine permessa solo se `placed` o `error`
+- [ ] Python: `config.py` con `pydantic-settings` al posto degli `os.getenv` sparsi (`db.py`, `routers/order.py`); se manca una variabile l'app non parte
+- [ ] Python: `StripeClient` creato una volta sola (modulo o `Depends`), non a ogni ordine e a ogni webhook
+- [ ] Python: `/user/getorder` senza query N+1, una sola query sui piatti con `IN` (`bindparam(..., expanding=True)`)
+- [ ] Python: `response_model` con modelli Pydantic di risposta sulle rotte e tipi di ritorno sulle funzioni
+- [ ] Python: `user.py` senza `;` a fine riga e senza `SELECT *` (colonne elencate)
+- [ ] Python: `ruff` per lint e formattazione (`uv add --dev ruff`), anche nel pre-commit
+- [ ] Python: `logging` nel webhook Stripe e negli errori delle rotte
 
 ## Refactor backend (main.py in moduli)
 Solo spostamento di codice: risposte e codici HTTP devono restare identici.
