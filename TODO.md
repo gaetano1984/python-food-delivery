@@ -160,6 +160,62 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [ ] Ruoli A-E: a ogni blocco aggiornare `CLAUDE.md` (Schema DB, Autenticazione), `backend/CLAUDE.md` (contratti API) e `frontend/CLAUDE.md`
 - [ ] Area personale: descrivere `/account`, `GET /user/getorder` e i due layout qui e in `backend/CLAUDE.md`
 
+## Agenti e skill (Claude Code)
+Obiettivo: decido un task, scrivo `/verify-task <task>` e parte un flusso ripetibile (e2e → verifica → commit).
+Vincolo: un subagent non può lanciare altri subagent, quindi la regia sta nella sessione principale (una skill lanciata da me).
+Stato attuale: skill `e2e-api` ed `e2e-frontend` (`disable-model-invocation: true`), agente `verify-task`; il pre-commit git controlla la sintassi nei container.
+
+### Decisioni da prendere insieme (nessuna è data per scontata)
+- [x] Regia: skill `verify-task`, lanciata con `/verify-task <numero di riga di TODO.md>` (es. `/verify-task 131`); parte senza chiedere conferma, ma si ferma se la riga non è un task aperto (`- [ ]`): titolo, riga vuota o task già spuntato
+- [x] Nomi: l'agente attuale `verify-task` diventa `task-checker`; l'eventuale agente di commit si chiamerà `committer`
+- [x] Quali e2e lanciare: la regia sceglie una di queste 5 combinazioni in base al task
+    - solo backend FastAPI → `e2e-api`
+    - solo frontend (grafica, layout, nessuna API toccata) → `e2e-frontend`
+    - solo Filament → `e2e-backoffice`
+    - frontend che usa API nuove o cambiate → `e2e-api` + `e2e-frontend`
+    - Filament che tocca dati letti anche dalle API → `e2e-api` + `e2e-backoffice`
+    - sito + Filament insieme, oppure caso non chiaro → tutte e tre, in sequenza (`e2e-api`, `e2e-frontend`, `e2e-backoffice`)
+- [x] E2e sempre in sequenza, nell'ordine `e2e-api`, `e2e-frontend`, `e2e-backoffice` (solo quelle della combinazione scelta); se una e2e fallisce la regia si ferma subito e riporta l'errore, senza lanciare le successive
+- [x] E2e: restano le skill attuali, separate (`e2e-api`, `e2e-frontend`, poi `e2e-backoffice`), un agente per ognuna
+- [ ] Come un agente usa una skill con `disable-model-invocation: true`: campo `skills:` nel frontmatter dell'agente? Da provare in Claude Code sul PC; se non va, togliere `disable-model-invocation` (le lancia solo la regia)
+- [x] Ordine dei passi: 1) `task-checker` legge task e codice e dice se è implementato (sola lettura, non spunta); 2) se no → stop, niente e2e; 3) se sì → e2e della combinazione, in sequenza; 4) se passano tutte, la regia spunta la riga in `TODO.md`
+- [x] Report degli agenti (tornano alla regia, gli agenti non si parlano tra loro)
+    - e2e: `<nome>: PASSATA | FALLITA`, passi con ✓/✗ (es. `✗ order/place 422`), errore con file/riga se c'è, utenze create e se sono state pulite
+    - `task-checker`: `IMPLEMENTATO | NON IMPLEMENTATO`, motivazione con cosa c'è e cosa manca (file e righe)
+- [x] Regola per spuntare: codice implementato (checker) **e** tutte le e2e della combinazione passate
+- [x] Errori di ambiente (container spento, Stripe CLI non avviato, connessione rifiutata): non contano come errore del task ma come **warning** "ambiente non pronto"; la regia si ferma, non spunta e chiede di verificare il sistema prima di rilanciare
+- [x] Quando il flusso si ferma: nessuna modifica a codice e `TODO.md`; la regia mostra il report dell'agente fermo e a che punto si è arrivati (es. "checker ✓, e2e-api ✗ al passo order/place")
+- [x] Pulizia: skill `e2e-cleanup` lanciata in automatico dalla regia alla fine di ogni `/verify-task` (passato o fallito) e lanciabile anche a mano; cancella tutte le utenze di test `e2e_%@test.it` con token e ordini, senza chiedere conferma; se il DB non risponde la regia segnala le utenze rimaste
+- [x] Commit: lo fa l'agente `committer`
+    - file: tutti i modificati da `git status` (mai `git add .`), escluso sempre `terraform.md`; alla conferma posso escluderne altri
+    - messaggio: stile attuale, sezione del TODO + descrizione (es. "Ruoli B: Policy per ristoranti e piatti")
+    - branch: uno dedicato per ogni task, `task/<riga>-<descrizione-breve>` (es. `task/131-rotta-404`), sempre da `main`; lo crea il `committer` al momento del commit portandosi le modifiche non salvate (io lavoro su `main` senza commit); se non sono su `main` si ferma e mi chiede
+    - se il pre-commit blocca: si ferma e mi mostra l'errore, senza correggere
+- [x] Commit: prima mi mostra file e messaggio e aspetta il mio ok; il push lo faccio sempre io, mai l'agente
+- [x] Pre-commit: se blocca il commit, il `committer` si ferma e mi mostra l'errore; decido io
+- [x] Permessi in `.claude/settings.json` (regole `deny`, valgono per tutto Claude Code nel progetto): `git push`, `git add .`/`-A`, lettura e modifica dei `.env`, `git reset --hard`, `git checkout -- .`, `rm -rf`, `git merge`; le altre operazioni git che modificano il repo le faccio io
+    - il divieto di commit su `main` non si esprime con un pattern: lo garantisce la regola del `committer` (si ferma se non crea il branch)
+- [x] Versione veloce: skill separata `/check-task <riga>` che lancia solo `task-checker` (niente e2e, pulizia, spunta o commit), per sapere a che punto è un task
+- [x] Documentazione: paragrafo "Sviluppo con Claude Code" nel `CLAUDE.md` della root (passi del flusso e regole)
+
+### Skill
+- [ ] `e2e-backoffice` (nuova): login Filament con admin, ristoratore e rider; per ognuno controllare cosa vede e cosa può fare secondo la tabella di `ruoli.md`; dati e pulizia secondo "Dati di test" (per ora solo un admin di test, `e2e_<timestamp>_admin@test.it`, cancellato da `e2e-cleanup`; ristoratore e rider dopo Ruoli B)
+- [ ] `e2e-api` ed `e2e-frontend`: verificare che funzionino anche lanciate da un agente; allineare il formato del report finale a quello deciso
+- [ ] `e2e-frontend`: con il webhook attivo, verificare che l'ordine passi a `paid` (serve il container Stripe CLI acceso)
+- [ ] `e2e-cleanup` (nuova): script SQL fisso nella cartella della skill; conta, cancella in ordine (ordini → token → utenti, poi ristoratori/rider di test di `e2e-backoffice`), ricontrolla che sia a zero e riporta i record tolti
+- [ ] Skill di regia `verify-task`: scrivere i passi secondo le decisioni sopra
+- [ ] `check-task` (nuova): lancia solo `task-checker` sulla riga indicata e mostra il report
+
+### Agenti
+- [ ] Agente/i e2e: strumenti consentiti (`tools`), skill caricate, cosa restituiscono
+- [ ] Checker (ex `verify-task`): sola lettura (niente `Edit` nei `tools`), input il task, output esito sì/no + motivazione
+- [ ] Committer: strumenti (Bash per git, Read), regole su branch, file e messaggio come deciso sopra, niente push
+
+### Chiusura
+- [ ] Prova del flusso su un task reale piccolo (es. "Layout: rotta `*` in `main.jsx`") e su uno di Filament
+- [ ] Scrivere il paragrafo "Sviluppo con Claude Code" in `CLAUDE.md`
+- [ ] Commit su un branch dedicato (es. `feature/agents-skills`) e pull request verso `main`
+
 ## Infrastruttura
 - [x] git init (+ `.gitignore` nella radice)
 - [x] Primo commit e push su `origin/main` (github.com/gaetano1984/python-food-delivery)
