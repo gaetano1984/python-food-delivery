@@ -31,7 +31,7 @@
 - [x] Webhook Stripe (priorità 1): `place_order` salva l'id della sessione Stripe nell'ordine
 - [x] Webhook Stripe (priorità 1): `POST /stripe/webhook` con verifica firma (`STRIPE_WEBHOOK_SECRET` da env), `checkout.session.completed` → `status = 'paid'`
 - [x] Webhook Stripe (priorità 1): prova in locale con la Stripe CLI (container `stripe` in `docker-compose.yaml`: `listen --events checkout.session.completed,checkout.session.expired --forward-to api:8000/stripe/webhook`)
-- [ ] Test (priorità 2): `pytest` + `TestClient`: login ok/401, rotte senza token → 401, registrazione duplicata → 409, carrello vuoto → 422
+- [ ] Test (priorità 2): piano completo nella sezione «Test e refactor service/repository (Python)»
 - [x] I miei ordini (priorità 3): `GET /user/getorder` protetto, ordini dell'utente con piatti, quantità, ristorante e data
 - [x] I miei ordini (priorità 3): `GET /user/getorder`: aggiungere `status` e totale, ordini dal più recente, `price` come stringa (come in `/menu`)
 - [x] Area personale: `GET /user/me` protetto con nome, cognome ed email dell'utente
@@ -96,6 +96,60 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [x] Stesso smoke test: risposte identiche; `/docs` con le rotte raggruppate per tag
 - [x] `backend/CLAUDE.md`: sezioni Struttura e Regole aggiornate (`APIRouter` al posto di `@app`)
 - [x] `/e2e-api` completo (lo lancia l'utente)
+
+## Test e refactor service/repository (Python)
+Obiettivo: fare pratica con Python (pytest, fixture, mock, `Protocol`, dataclass, eccezioni custom) sul backend FastAPI.
+Regola: nelle fasi 3 e 4 risposte e codici HTTP restano identici ai contratti di `backend/CLAUDE.md`; i test della fase 2 devono restare verdi a ogni passo.
+
+### Fase 1: ambiente di test
+- [ ] `uv add --dev pytest pytest-cov httpx "testcontainers[mysql]"` in `backend/` e immagine `api` ricostruita
+- [ ] `pyproject.toml`: sezione `[tool.pytest.ini_options]` con `testpaths = ["tests"]` e `pythonpath = ["."]` (import assoluti come in uvicorn)
+- [ ] `tests/schema.sql`: schema del DB `filament` senza dati (`docker compose exec db mysqldump -ufooddelivery -pfooddelivery --no-data --skip-comments filament`); da rigenerare quando cambiano le migrazioni Laravel (annotarlo in `backend/CLAUDE.md`)
+- [ ] `tests/conftest.py`: fixture `mysql_container` (`scope="session"`, `MySqlContainer("mysql:8.0")`) che carica `schema.sql`
+- [ ] `tests/conftest.py`: fixture `engine` di sessione sul container, separata da `db.py` (il `DATABASE_URL` vero non va mai toccato dai test)
+- [ ] `tests/conftest.py`: fixture `db` per test: connessione + transazione esterna + `Session(bind=conn, join_transaction_mode="create_savepoint")`, rollback alla fine (anche i `db.commit()` delle rotte vengono annullati)
+- [ ] `tests/conftest.py`: fixture `client`: `app.dependency_overrides[get_db]` → sessione di test, `TestClient(app)`, override rimosso alla fine
+- [ ] `tests/factories.py`: helper con `INSERT` su `text()` (niente ORM): `create_user(role="customer")`, `create_token(user_id)` (usa `issue_token` di `auth.py`), `create_restaurant()`, `create_category()`, `create_dish(restaurant_id, category_id)`
+- [ ] `tests/conftest.py`: fixture `customer`, `auth_headers` (`{"Authorization": "Bearer id|plain"}`), `restaurateur`, `restaurant_with_menu`
+- [ ] Primo test `tests/test_restaurants.py::test_list_ok` verde con `docker compose exec api uv run pytest`
+- [ ] Verificare se `testcontainers` può avviare Docker da dentro il container `api` (socket `/var/run/docker.sock`); se no, decidere: test lanciati dall'host con `uv run pytest`, oppure servizio `db_test` in `docker-compose.yaml` con DB `filament_test`
+
+### Fase 2: test di caratterizzazione (contratti di `backend/CLAUDE.md`)
+- [ ] `test_user.py`: register 200 e utente creato con hash `$2y$`; email già esistente → 409
+- [ ] `test_user.py`: register con body non valido → 422, con `parametrize` (email non valida, campi vuoti, solo spazi, `name` di 300 caratteri, password solo spazi)
+- [ ] `test_user.py`: login ok → `{"token": "id|plain"}`; password errata, email inesistente e utente non `customer` → 401 con lo stesso `{"detail": "Unauthorized"}` (`parametrize`), nessun token creato per chi è rifiutato
+- [ ] `test_user.py`: `GET /user/me` → nome, cognome, email dell'utente del token
+- [ ] `test_user.py`: `GET /user/getorder` → solo gli ordini dell'utente, dal più recente, con `status`, totale e `price` stringa
+- [ ] `test_user.py`: logout cancella solo il token usato (un secondo token dello stesso utente resta valido); lo stesso token riusato → 401
+- [ ] `test_auth.py`: tutte le rotte protette → 401 `{"detail": "Unauthenticated."}` senza token, token malformato, token inesistente, token di un utente non `customer`, utente cancellato (`parametrize` su rotte × casi)
+- [ ] `test_restaurants.py`: lista con `{id, type, name, address}`
+- [ ] `test_restaurants.py`: menu raggruppato per categoria, `menu` è un array, `price` stringa `"8.00"`, `restaurant` con `name, type, address, city, CAP`; ristorante inesistente → 404
+- [ ] `test_order.py`: `place` con `stripe.checkout.Session.create` simulato (`monkeypatch`): risposta `{"url": ...}`, ordine `placed` salvato con `stripe_session_id`; il mock riceve i `price_id` e le quantità del carrello
+- [ ] `test_order.py`: carrello vuoto → 422
+- [ ] `test_order.py`: webhook senza `Stripe-Signature` o con firma non valida → 400; `checkout.session.completed` con `stripe.Webhook.construct_event` simulato → ordine `paid`
+- [ ] Copertura di partenza: `uv run pytest --cov=. --cov-report=term-missing`, annotare la percentuale qui
+
+### Fase 3: refactor service/repository
+Una risorsa alla volta; il SQL resta `text()` dentro i repository (il passaggio all'ORM è un'altra attività).
+- [ ] `domain/models.py`: `@dataclass(frozen=True)` `Restaurant`, `Dish`, `MenuCategory`, `User`, `Order`
+- [ ] `domain/exceptions.py`: `DomainError` base e `RestaurantNotFound`, `EmailAlreadyRegistered`, `InvalidCredentials`, `InvalidWebhookSignature`
+- [ ] `main.py`: exception handler che traducono le eccezioni di dominio in 404/409/401/400 con lo stesso `detail` di oggi
+- [ ] Ristoranti: `repositories/restaurant_repo.py` (`RestaurantRepository` come `Protocol` + `SqlRestaurantRepository`), `services/restaurant_service.py` (raggruppamento del menu), `routers/restaurants.py` solo HTTP con il service da `Depends`
+- [ ] Ristoranti: test fase 2 verdi
+- [ ] Utenti: `repositories/user_repo.py` e `token_repo.py`, `services/user_service.py` (register, login, me, logout); `auth.py` tiene solo hash e token
+- [ ] Utenti: test fase 2 verdi
+- [ ] Ordini: `PaymentGateway` (`Protocol`) con `StripeGateway` in `payments/stripe_gateway.py`; `services/order_service.py` (validazione carrello, creazione ordine, webhook) e `repositories/order_repo.py`
+- [ ] Ordini: test fase 2 verdi, con un `FakePaymentGateway` al posto del `monkeypatch` su `stripe`
+- [ ] Nessun `db.execute` rimasto in `routers/` (`grep`)
+- [ ] `backend/CLAUDE.md`: tabella Struttura e Regole aggiornate (route → service → repository)
+- [ ] `/e2e-api` completo (lo lancia l'utente)
+
+### Fase 4: test unitari dei service
+- [ ] `tests/fakes.py`: repository finti in memoria che rispettano i `Protocol` (`InMemoryRestaurantRepository`, ...)
+- [ ] `tests/unit/`: menu raggruppato, totale ordine, carrello con prodotti di un altro ristorante, login di un non `customer`, senza DB
+- [ ] Marker `unit`/`integration` in `pyproject.toml`; `uv run pytest -m unit` gira in meno di un secondo
+- [ ] Copertura finale sopra l'80% su `services/` e `routers/`
+- [ ] CI (priorità 2, Infrastruttura): workflow GitHub Actions che lancia `uv run pytest` (Docker disponibile sui runner `ubuntu-latest`)
 
 ## Frontend (React)
 - [x] `[id].jsx`: leggere le info del ristorante dalla risposta di /menu (stato `props`)
