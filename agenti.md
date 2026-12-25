@@ -84,3 +84,7 @@ Le altre operazioni git che modificano il repo le faccio io. Il divieto di commi
 
 ## Da verificare
 - Un agente può caricare una skill con `disable-model-invocation: true` tramite il campo `skills:` del suo frontmatter? Se non funziona, si toglie `disable-model-invocation` dalle skill e2e, visto che a lanciarle è sempre la regia.
+
+## Idee da approfondire
+- **`/start-task <riga>`**: prima del codice, `docs-sync` scrive il contratto del task nelle spec (che approvo io), poi `test-writer` scrive i test pytest che falliscono, poi si implementa finché passano. In `/verify-task`, `task-checker` può lanciare pytest e `docs-sync` controlla che spec e codice siano ancora allineati. Vale soprattutto per i task di backend. Prerequisito: la base dei test (`backend/tests/`).
+- **Harness**: un ciclo che sceglie un task "pronto", lo implementa con un agente `implementer`, lancia `/verify-task` e apre una pull request. Ha limiti su numero di task, spesa e tentativi, e si ferma al primo errore o warning. Va costruito dopo il flusso Agents.

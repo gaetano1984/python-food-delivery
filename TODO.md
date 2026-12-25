@@ -177,6 +177,8 @@ Decisioni in `agenti.md`.
 - [ ] `.claude/settings.json`: regole `deny` (`git push`, `git add .`/`-A`, `.env`, `git reset --hard`, `git checkout -- .`, `git merge`, `rm -rf`)
 - [ ] `CLAUDE.md`: paragrafo "Sviluppo con Claude Code" che rimanda ad `agenti.md`
 - [ ] Prova del flusso su un task frontend piccolo (es. rotta `*` in `main.jsx`) e su uno di Filament
+- [ ] Da approfondire: skill `/start-task <riga>` (spec → test → implementazione) con gli agenti `docs-sync` (modalità spec e modalità verifica) e `test-writer`; prerequisito il task "Test (priorità 2)"
+- [ ] Da approfondire: harness/demone che implementa i task in ciclo (agente `implementer`, task "pronti", limiti di spesa e tentativi, pull request da rivedere)
 
 ## Infrastruttura
 - [x] git init (+ `.gitignore` nella radice)
