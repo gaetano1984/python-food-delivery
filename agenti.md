@@ -21,7 +21,7 @@ Vincolo di Claude Code: un subagent non può lanciare altri subagent. La regia s
 | `e2e-cleanup` | skill | pulizia dei dati di test |
 | `committer` | agente | crea il branch del task e fa il commit |
 | `docs-sync` | agente | scrive la spec del task (in `/start-task`) e la confronta con il codice (in `/verify-task`) |
-| `test-writer` | agente | scrive i test pytest dei task di backend |
+| `test-writer` | agente | scrive i test pytest dei task di backend, o li rivede quando li scrivo io |
 
 Gli agenti non si lanciano mai da soli: si usano solo tramite le skill (`/start-task`, `/verify-task`, `/check-task`).
 
@@ -38,11 +38,13 @@ Vale per tutti i task. Si lancia prima di scrivere codice.
 
 1. `docs-sync` scrive la spec nel file giusto e mi mostra le differenze. Si va avanti solo quando sono d'accordo, e se chiedo modifiche le applica.
 2. Solo per i task di backend, `test-writer` scrive i test pytest, li lancia tutti e mi riepiloga cosa fallisce. Se un test passa già, si ferma e lo segnala: o il test non prova niente, o quella parte esiste già.
+   - Eccezione: durante le fasi 1-2 di «Test e refactor» in `TODO.md` i test li scrivo io, per fare pratica, e `test-writer` lavora solo in modalità revisione (segnala casi mancanti e test che non provano niente, senza scrivere).
 3. Aggiunge `(spec ✓)` in fondo alla riga del task in `TODO.md`.
 4. Poi implemento io, e quando ho finito lancio `/verify-task`.
 
 - Se la riga ha già `(spec ✓)`, salta la spec e passa ai test: `test-writer` scrive solo quelli che mancano.
-- I test pytest girano sul MySQL del Docker, come le e2e: creano record `e2e_<timestamp>@test.it` e li cancellano alla fine del giro con una fixture. `e2e-cleanup` resta come rete di sicurezza.
+- I test pytest girano sul MySQL del Docker, come le e2e (`docker compose exec api uv run pytest`): creano utenti `e2e_<timestamp>@test.it` e ristoranti, piatti e categorie con nome `e2e_…`, e li cancellano alla fine del giro con una fixture. `e2e-cleanup` resta come rete di sicurezza.
+- Ruoli di pytest ed e2e: pytest è la fonte dei casi limite (401, 422, permessi); `e2e-api` controlla il percorso felice sullo stack vero. I contratti JSON stanno solo in `backend/CLAUDE.md`.
 - Nella CI di GitHub servirà un MySQL con le migration Laravel prima di pytest.
 
 ## Avvio

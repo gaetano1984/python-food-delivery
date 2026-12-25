@@ -31,7 +31,7 @@
 - [x] Webhook Stripe (priorità 1): `place_order` salva l'id della sessione Stripe nell'ordine
 - [x] Webhook Stripe (priorità 1): `POST /stripe/webhook` con verifica firma (`STRIPE_WEBHOOK_SECRET` da env), `checkout.session.completed` → `status = 'paid'`
 - [x] Webhook Stripe (priorità 1): prova in locale con la Stripe CLI (container `stripe` in `docker-compose.yaml`: `listen --events checkout.session.completed,checkout.session.expired --forward-to api:8000/stripe/webhook`)
-- [ ] Test (priorità 2): `pytest` + `TestClient`: login ok/401, rotte senza token → 401, registrazione duplicata → 409, carrello vuoto → 422
+- [ ] Test (priorità 2): piano completo nella sezione «Test e refactor service/repository (Python)»
 - [x] I miei ordini (priorità 3): `GET /user/getorder` protetto, ordini dell'utente con piatti, quantità, ristorante e data
 - [x] I miei ordini (priorità 3): `GET /user/getorder`: aggiungere `status` e totale, ordini dal più recente, `price` come stringa (come in `/menu`)
 - [x] Area personale: `GET /user/me` protetto con nome, cognome ed email dell'utente
@@ -78,13 +78,6 @@
 - [ ] Ruoli E (Filament): annullamento (`→ error`) di un ordine `paid`/`shipping` con rimborso Stripe (dalla sessione al payment intent)
 - [ ] Ruoli E (Filament): alla disattivazione di un ristorante, i suoi ordini `paid`/`shipping` vengono annullati e rimborsati
 - [ ] Ruoli E (Filament): cancellazione di un ordine permessa solo se `placed` o `error`
-- [ ] Python: `config.py` con `pydantic-settings` al posto degli `os.getenv` sparsi (`db.py`, `routers/order.py`); se manca una variabile l'app non parte
-- [ ] Python: `StripeClient` creato una volta sola (modulo o `Depends`), non a ogni ordine e a ogni webhook
-- [ ] Python: `/user/getorder` senza query N+1, una sola query sui piatti con `IN` (`bindparam(..., expanding=True)`)
-- [ ] Python: `response_model` con modelli Pydantic di risposta sulle rotte e tipi di ritorno sulle funzioni
-- [ ] Python: `user.py` senza `;` a fine riga e senza `SELECT *` (colonne elencate)
-- [ ] Python: `ruff` per lint e formattazione (`uv add --dev ruff`), anche nel pre-commit
-- [ ] Python: `logging` nel webhook Stripe e negli errori delle rotte
 
 ## Refactor backend (main.py in moduli)
 Solo spostamento di codice: risposte e codici HTTP devono restare identici.
@@ -103,6 +96,138 @@ Solo spostamento di codice: risposte e codici HTTP devono restare identici.
 - [x] Stesso smoke test: risposte identiche; `/docs` con le rotte raggruppate per tag
 - [x] `backend/CLAUDE.md`: sezioni Struttura e Regole aggiornate (`APIRouter` al posto di `@app`)
 - [x] `/e2e-api` completo (lo lancia l'utente)
+
+## Test e refactor service/repository (Python)
+Obiettivo: fare pratica con Python (pytest, fixture, mock, `Protocol`, dataclass, eccezioni custom) sul backend FastAPI.
+Regola: i test delle fasi 1-2 li scrivo io (pratica), `test-writer` fa la revisione. Nelle fasi 3 e 4 risposte e codici HTTP restano identici ai contratti di `backend/CLAUDE.md`; i test della fase 2 devono restare verdi a ogni passo.
+
+### Fase 1: ambiente di test
+Decisione (`agenti.md`): i test girano sul MySQL di sviluppo del Docker, con record di test creati e cancellati da fixture. I test li scrivo io; l'agente `test-writer` li rivede.
+- [ ] `uv add --dev pytest pytest-cov httpx` in `backend/` e immagine `api` ricostruita
+- [ ] `pyproject.toml`: sezione `[tool.pytest.ini_options]` con `testpaths = ["tests"]` e `pythonpath = ["."]` (import assoluti come in uvicorn)
+- [ ] Comando unico: `docker compose exec api uv run pytest` (dal container il DB è `db`, come per l'API); annotarlo in `backend/CLAUDE.md`
+- [ ] `tests/conftest.py`: fixture `client` (`TestClient(app)`, nessun override: usa `get_db` vero)
+- [ ] `tests/conftest.py`: fixture `db` con una `SessionLocal()` per preparare e controllare i dati, chiusa alla fine
+- [ ] `tests/factories.py`: helper con `INSERT` su `text()` (niente ORM): `create_user(role="customer")` con email `e2e_<timestamp>_<n>@test.it`, `create_token(user_id)` (usa `issue_token` di `auth.py`), `create_restaurant()` e `create_dish()` con nome che inizia per `e2e_`
+- [ ] Pulizia nelle fixture (`yield` + teardown, anche se il test fallisce): ordini → token → utenti `e2e_%@test.it`, poi piatti, pivot `restaurant_dishes`, categorie e ristoranti `e2e_%`
+- [ ] `tests/conftest.py`: fixture `customer`, `auth_headers` (`{"Authorization": "Bearer id|plain"}`), `restaurateur`, `restaurant_with_menu`
+- [ ] Controllo di fine sessione (`scope="session"`): nessun record `e2e_` rimasto, altrimenti il giro fallisce e li elenca
+- [ ] Primo test `tests/test_restaurants.py::test_list_ok` verde
+- [ ] I test non devono dipendere dai dati veri del DB (es. contare i ristoranti): si controllano solo i record creati dal test
+### Fase 2: test di caratterizzazione (contratti di `backend/CLAUDE.md`)
+- [ ] `test_user.py`: register 200 e utente creato con hash `$2y$`; email già esistente → 409
+- [ ] `test_user.py`: register con body non valido → 422, con `parametrize` (email non valida, campi vuoti, solo spazi, `name` di 300 caratteri, password solo spazi)
+- [ ] `test_user.py`: login ok → `{"token": "id|plain"}`; password errata, email inesistente e utente non `customer` → 401 con lo stesso `{"detail": "Unauthorized"}` (`parametrize`), nessun token creato per chi è rifiutato
+- [ ] `test_user.py`: `GET /user/me` → nome, cognome, email dell'utente del token
+- [ ] `test_user.py`: `GET /user/getorder` → solo gli ordini dell'utente, dal più recente, con `status`, totale e `price` stringa
+- [ ] `test_user.py`: logout cancella solo il token usato (un secondo token dello stesso utente resta valido); lo stesso token riusato → 401
+- [ ] `test_auth.py`: tutte le rotte protette → 401 `{"detail": "Unauthenticated."}` senza token, token malformato, token inesistente, token di un utente non `customer`, utente cancellato (`parametrize` su rotte × casi)
+- [ ] `test_restaurants.py`: lista con `{id, type, name, address}`
+- [ ] `test_restaurants.py`: menu raggruppato per categoria, `menu` è un array, `price` stringa `"8.00"`, `restaurant` con `name, type, address, city, CAP`; ristorante inesistente → 404
+- [ ] `test_order.py`: `place` con `stripe.checkout.Session.create` simulato (`monkeypatch`): risposta `{"url": ...}`, ordine `placed` salvato con `stripe_session_id`; il mock riceve i `price_id` e le quantità del carrello
+- [ ] `test_order.py`: carrello vuoto → 422
+- [ ] `test_order.py`: webhook senza `Stripe-Signature` o con firma non valida → 400; `checkout.session.completed` con `stripe.Webhook.construct_event` simulato → ordine `paid`
+- [ ] Revisione dei test di fase 2 con l'agente `test-writer` (casi mancanti, test che non provano niente)
+- [ ] Copertura di partenza: `uv run pytest --cov=. --cov-report=term-missing`, annotare la percentuale qui
+
+### Fase 3: refactor service/repository
+Una risorsa alla volta; il SQL resta `text()` dentro i repository (il passaggio all'ORM è un'altra attività).
+- [ ] `domain/models.py`: `@dataclass(frozen=True)` `Restaurant`, `Dish`, `MenuCategory`, `User`, `Order`
+- [ ] `domain/exceptions.py`: `DomainError` base e `RestaurantNotFound`, `EmailAlreadyRegistered`, `InvalidCredentials`, `InvalidWebhookSignature`
+- [ ] `main.py`: exception handler che traducono le eccezioni di dominio in 404/409/401/400 con lo stesso `detail` di oggi
+- [ ] Ristoranti: `repositories/restaurant_repo.py` (`RestaurantRepository` come `Protocol` + `SqlRestaurantRepository`), `services/restaurant_service.py` (raggruppamento del menu), `routers/restaurants.py` solo HTTP con il service da `Depends`
+- [ ] Ristoranti: test fase 2 verdi
+- [ ] Utenti: `repositories/user_repo.py` e `token_repo.py`, `services/user_service.py` (register, login, me, logout); `auth.py` tiene solo hash e token
+- [ ] Utenti: `user.py`/repository senza `;` a fine riga e senza `SELECT *` (colonne elencate)
+- [ ] Utenti: `/user/getorder` senza query N+1, una sola query sui piatti con `IN` (`bindparam(..., expanding=True)`)
+- [ ] Utenti: test fase 2 verdi
+- [ ] Ordini: `PaymentGateway` (`Protocol`) con `StripeGateway` in `payments/stripe_gateway.py`, che crea lo `StripeClient` una volta sola (non a ogni ordine e a ogni webhook); `services/order_service.py` (validazione carrello, creazione ordine, webhook) e `repositories/order_repo.py`
+- [ ] Ordini: test fase 2 verdi, con un `FakePaymentGateway` al posto del `monkeypatch` su `stripe`
+- [ ] Nessun `db.execute` rimasto in `routers/` (`grep`)
+- [ ] `backend/CLAUDE.md`: tabella Struttura e Regole aggiornate (route → service → repository)
+- [ ] `/e2e-api` completo (lo lancia l'utente)
+
+### Fase 4: test unitari dei service
+- [ ] `tests/fakes.py`: repository finti in memoria che rispettano i `Protocol` (`InMemoryRestaurantRepository`, ...)
+- [ ] `tests/unit/`: menu raggruppato, totale ordine, carrello con prodotti di un altro ristorante, login di un non `customer`, senza DB
+- [ ] Marker `unit`/`integration` in `pyproject.toml`; `uv run pytest -m unit` gira in meno di un secondo
+- [ ] Copertura finale sopra l'80% su `services/` e `routers/`
+- [ ] CI (priorità 2, Infrastruttura): workflow GitHub Actions che lancia `uv run pytest` (Docker disponibile sui runner `ubuntu-latest`)
+
+## Pratica Python: altre attività (backend)
+Ordine consigliato: Tooling → sezione «Test e refactor» → Typing → Filtri → Stato ordine → Orari → Recensioni → Cache → Async.
+Regole: lo schema si cambia solo con migration Laravel; FastAPI scrive solo azioni del cliente (`CLAUDE.md`, «Chi scrive sul DB»); ogni modifica ai contratti va in `backend/CLAUDE.md` e `frontend/CLAUDE.md`; ogni attività ha i suoi test pytest.
+I vecchi task «Python» sono stati distribuiti qui e nella sezione «Test e refactor». Scartati per ora: upload immagini lato Python, WebSocket per il tracking, email con coda, export CSV.
+
+### Tooling
+- [ ] `uv add --dev ruff`; `[tool.ruff]` in `pyproject.toml` (`line-length`, `target-version = "py312"`, regole `E,F,I,UP,B,SIM`)
+- [ ] `uv run ruff check --fix .` e `uv run ruff format .` in un commit a parte, solo formattazione (risposte identiche)
+- [ ] `.githooks/pre-commit`: aggiungere `ruff check` sui `.py` in stage, nel container `api` come il controllo di sintassi
+- [ ] `backend/CLAUDE.md`: comandi ruff nella sezione comandi
+- [ ] `config.py` con `pydantic-settings` al posto degli `os.getenv` sparsi (`db.py`, `routers/order.py`); se manca una variabile l'app non parte
+- [ ] `logging` nel webhook Stripe e negli errori delle rotte
+
+### Typing (mypy strict graduale)
+Dopo la fase 3 del refactor, quando esistono `domain/`, `services/` e `repositories/`.
+- [ ] `uv add --dev mypy`; `[tool.mypy]` con `strict = true` solo per `domain.*`, `services.*`, `repositories.*` (`[[tool.mypy.overrides]]`), il resto con `ignore_errors`
+- [ ] `domain/`: dataclass completamente tipizzate, `Literal`/`StrEnum` per i valori fissi
+- [ ] `services/` e `repositories/`: tipi su tutti i parametri e ritorni, `Protocol` dei repository verificati da mypy (i fake dei test compresi)
+- [ ] Rotte: `Annotated[Session, Depends(get_db)]` e alias riusabili (`DbSession`, `CurrentUserId`) al posto di `= Depends(...)`
+- [ ] Risposte tipizzate con modelli Pydantic (`response_model`) che rispettano la forma JSON di oggi; test di fase 2 verdi
+- [ ] `strict` esteso a `routers.*`, `auth.py`, `db.py`; zero errori con `uv run mypy .`
+- [ ] mypy nel pre-commit e nella CI
+
+### Filtri e paginazione su `GET /restaurants/list`
+- [ ] Spec: query `q` (nome, LIKE), `type`, `city`, `page` (≥1, default 1), `per_page` (1-50, default 12), `sort` (`name`|`-name`); risposta `{"restaurants": [...], "total", "page", "per_page", "pages"}` (chiave `restaurants` invariata, campi in più); in `backend/CLAUDE.md` e `frontend/CLAUDE.md`
+- [ ] `schemas.py`: `RestaurantFilters` (Pydantic, `Annotated` + `Field`) usato con `Depends()`; valori fuori range → 422
+- [ ] Repository: query costruita in modo dinamico con parametri bind (mai f-string con i valori), `COUNT(*)` per il totale, `LIMIT/OFFSET`; `sort` su whitelist
+- [ ] Test: ogni filtro, combinazioni, pagina oltre l'ultima → lista vuota, `per_page=0`/`51` → 422, `sort` non ammesso → 422, `q` con `%` e `_` trattati come testo
+- [ ] Frontend: collega il punto «Più avanti: ricerca e filtri nella lista ristoranti» (barra di ricerca del layout nuovo, select tipo/città, paginazione)
+
+### Stato dell'ordine con Enum
+- [ ] `domain/order_status.py`: `class OrderStatus(StrEnum)` con `placed, paid, shipping, delivered, error` (`shipping` arriva con Ruoli C)
+- [ ] Webhook Stripe, `place_order` e `getorder` usano `OrderStatus` al posto delle stringhe
+- [ ] Test che confronta `OrderStatus` con i valori dell'enum MySQL (`information_schema.COLUMNS.COLUMN_TYPE` di `orders.status`): fallisce se Laravel aggiunge uno stato e Python no
+- [ ] Il webhook porta a `paid`/`error` solo da `placed` (`UPDATE ... WHERE status = 'placed'`); evento ripetuto → nessun cambio, risposta 200 (idempotenza), con test
+
+### Orari di apertura
+- [ ] Migration Laravel: tabella `restaurant_opening_hours(id, restaurant_id, weekday tinyint 1-7, opens_at time, closes_at time)`, più fasce per giorno; `closes_at < opens_at` = chiusura dopo mezzanotte
+- [ ] Filament: orari nella form del ristorante (Repeater), validazione `opens_at != closes_at`
+- [ ] `services/opening_hours.py`: `is_open(hours, now: datetime) -> bool` puro, con `zoneinfo.ZoneInfo("Europe/Rome")`; gestisce la fascia dopo mezzanotte (domenica 19:00-01:00 è aperto lunedì alle 00:30)
+- [ ] Orologio iniettabile (`Clock` come `Protocol` o funzione `now` passata con `Depends`) per testare orari fissi
+- [ ] `/restaurants/list` e `/menu`: campo `is_open` e orari del giorno; ristorante senza orari → `is_open: false`
+- [ ] `/order/place`: ristorante chiuso → 409 `{"detail": "Ristorante chiuso"}`, nessun ordine e nessuna chiamata Stripe
+- [ ] Test unitari di `is_open` con `parametrize` (prima/dopo l'apertura, a cavallo di mezzanotte, cambio ora legale di marzo e ottobre) e test API del 409
+- [ ] Frontend: badge «Aperto ora»/«Chiuso» con i dati veri, pulsante «Ordina» disattivato se chiuso; contratti aggiornati
+
+### Recensioni
+- [ ] Migration Laravel: `reviews(id, user_id, restaurant_id, order_id, rating tinyint 1-5, text varchar(1000) null, is_hidden bool default false, timestamps)`, `unique(user_id, restaurant_id)`
+- [ ] `POST /restaurants/{id}/reviews` (protetta): body `{rating, text}` validato (rating 1-5, testo senza solo spazi, max 1000); permessa solo con un ordine `paid` o `delivered` dell'utente su quel ristorante → altrimenti 403; seconda recensione → 409; ristorante inesistente → 404
+- [ ] `GET /restaurants/{id}/reviews` (protetta): paginata come `/list`, dalla più recente, esclude `is_hidden`, nome del cliente abbreviato (`Mario R.`)
+- [ ] `/restaurants/list` e `/menu`: `rating_avg` (una cifra decimale, stringa come i prezzi, `null` se nessuna) e `rating_count`, calcolati solo sulle recensioni visibili
+- [ ] Filament: risorsa Recensioni (admin tutte, ristoratore solo dei suoi ristoranti dopo Ruoli B) con azione «Nascondi»
+- [ ] Test: 403 senza ordine, 403 con ordine solo `placed`, 409 doppia, recensione nascosta esclusa da lista e media, 422 con `parametrize`
+- [ ] Frontend: stelle e media nella card del ristorante; sezione recensioni nel dettaglio; form nella tab Ordini di `/account` per i ristoranti già ordinati; contratti aggiornati
+
+### Cache Redis con decoratore e context manager
+- [ ] Container `redis` in `docker-compose.yaml`, `REDIS_URL` in env; `uv add redis`
+- [ ] `cache.py`: decoratore `@cached(ttl=60, key="menu:{restaurant_id}")` scritto a mano con `functools.wraps`, chiave costruita dagli argomenti, serializzazione JSON; con Redis spento chiama la funzione senza cache e logga un avviso (il sito non si blocca)
+- [ ] `@cached` sui metodi del service per lista ristoranti e menu (non sulle rotte, che dipendono dal token)
+- [ ] Invalidazione: il catalogo lo scrive Filament, quindi TTL breve + observer Laravel su `Restaurant`/`Dish`/`DishCategory` che cancella le chiavi `menu:*` e `restaurants:*` (stesso Redis)
+- [ ] `db.py` o `services/`: context manager `transaction(session)` (`contextlib.contextmanager`) con commit/rollback; `place_order` e `register` lo usano al posto dei `db.commit()` sparsi
+- [ ] Test: seconda chiamata servita dalla cache (repository finto che conta le chiamate), scadenza del TTL, Redis non raggiungibile → risposta corretta senza cache, rollback del context manager su eccezione
+- [ ] Quando si passa ad async: versione `async` del decoratore (`inspect.iscoroutinefunction`) e `asynccontextmanager`
+
+### Async end-to-end
+Ultima attività: richiede il refactor completato e i test verdi.
+- [ ] `uv add sqlalchemy[asyncio] asyncmy` (o `aiomysql`); `DATABASE_URL` con `mysql+asyncmy://`
+- [ ] `db.py`: `create_async_engine`, `async_sessionmaker`, `get_db` asincrono
+- [ ] Repository `async def` con `await session.execute(text(...))`; `Protocol` aggiornati; service `async`
+- [ ] Rotte `async def`; le chiamate Stripe (libreria sincrona) con `await asyncio.to_thread(...)`; bcrypt (lento, CPU) anche in `to_thread`
+- [ ] `asyncio.gather` dove ha senso (es. menu: ristorante e piatti), con una sessione per query (una `AsyncSession` non si usa in parallelo)
+- [ ] Test: `uv add --dev pytest-asyncio`, fixture asincrone, `httpx.AsyncClient` con `ASGITransport`; tutti i test di fase 2 verdi
+- [ ] Confronto prima/dopo con un piccolo carico (`uv run --with locust` o `hey`) e risultati annotati qui
+- [ ] `backend/CLAUDE.md`: struttura e regole aggiornate (async ovunque, niente chiamate bloccanti nelle rotte)
 
 ## Frontend (React)
 - [x] `[id].jsx`: leggere le info del ristorante dalla risposta di /menu (stato `props`)
@@ -177,16 +302,17 @@ Decisioni in `agenti.md`.
 - [ ] Skill `e2e-frontend`: verificare che l'ordine passi a `paid` con il webhook (container Stripe CLI acceso)
 - [ ] Skill `e2e-backoffice`: login Filament con un admin di test `e2e_<timestamp>_admin@test.it`, controlli secondo `ruoli.md`
 - [ ] Agente `e2e-backoffice`: esegue la skill `e2e-backoffice` e restituisce il report nel formato comune
-- [ ] Skill `e2e-cleanup`: script SQL fisso che conta, cancella (ordini → token → utenti `e2e_%@test.it`), ricontrolla e riporta i record tolti
+- [ ] Skill `e2e-cleanup`: script SQL fisso che conta, cancella (ordini → token → utenti `e2e_%@test.it`), ricontrolla e riporta i record tolti; cancella anche ristoranti, piatti e categorie `e2e_%` creati dai test pytest
 - [ ] Agente `committer`: branch `task/<riga>-<descrizione>` da `main`, file da `git status` senza `terraform.md`, messaggio nello stile attuale, conferma prima del commit, niente push, stop se il pre-commit blocca
 - [ ] Skill `verify-task` (regia): controllo della riga, `task-checker`, scelta della combinazione e2e, e2e in sequenza, warning di ambiente, spunta, `e2e-cleanup`, `committer`
 - [ ] Skill `check-task`: lancia solo `task-checker` sulla riga indicata
 - [ ] `.claude/settings.json`: regole `deny` (`git push`, `git add .`/`-A`, `.env`, `git reset --hard`, `git checkout -- .`, `git merge`, `rm -rf`)
 - [ ] `CLAUDE.md`: paragrafo "Sviluppo con Claude Code" che rimanda ad `agenti.md`
+- [ ] Skill `e2e-api`, dopo la fase 2 dei test: ridotta a smoke test del percorso felice sullo stack vero (nginx, MySQL, Stripe test mode); i casi limite restano in pytest; le forme JSON non si ricopiano più, si rimanda a `backend/CLAUDE.md` (oggi l'esempio di `getorder` è vecchio: `price` numero, senza `status` e totale)
 - [ ] Prova del flusso su un task frontend piccolo (es. rotta `*` in `main.jsx`) e su uno di Filament
-- [ ] Base dei test pytest su MySQL del Docker: `backend/tests/`, fixture che crea e cancella i record `e2e_<timestamp>@test.it` (coincide con "Test (priorità 2)")
+- [ ] Base dei test pytest: è la Fase 1 della sezione «Test e refactor service/repository (Python)»
 - [ ] Agente `docs-sync`: modalità spec (scrive nel file giusto, mostra le differenze, applica le mie modifiche) e modalità verifica (confronto codice/spec)
-- [ ] Agente `test-writer`: test pytest per i task di backend, lancio di tutti i test e riepilogo di cosa fallisce, stop se uno passa già
+- [ ] Agente `test-writer`: in modalità revisione (fasi 1-2 di «Test e refactor»: segnala casi mancanti e test che non provano niente, non scrive); poi anche in modalità scrittura per i task nuovi di backend: lancia tutti i test, riepiloga cosa fallisce, stop se uno passa già
 - [ ] Skill `start-task`: spec con `docs-sync`, test con `test-writer` (solo backend), marcatore `(spec ✓)` sulla riga; se il marcatore c'è già salta la spec
 - [ ] `filament/SPEC.md`: creare il file per le spec di Filament che non riguardano i ruoli
 - [ ] Skill `verify-task`: stop se manca `(spec ✓)`; `docs-sync` (verifica) come primo passo; `task-checker` lancia anche pytest; alla spunta toglie `(spec ✓)`
