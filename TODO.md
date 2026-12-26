@@ -42,13 +42,12 @@
 - [x] Pulizia (passo 1): cancellare `backend/__main.py` e i riferimenti in `CLAUDE.md` e `backend/CLAUDE.md`
 - [ ] Dati demo (passo 2): `DemoSeeder` Laravel con 2-3 ristoranti e 10-15 piatti con descrizione, categoria e ingredienti (`is_allergen`/`allergen_type` compilati), collegati ai ristoranti; rilanciabile senza creare doppioni
 - [ ] Dati demo (passo 2): il seeder crea prodotto e prezzo su Stripe (`stripe_id`, `price_id`) se c'è `STRIPE_SECRET`: oggi lo fa solo `CreateDish::afterCreate`, che con un seeder non scatta
-- [ ] Assistente AI (passo 3): `uv add anthropic` e immagine `api` ricostruita
 - [ ] Assistente AI (passo 3): `schemas.py`: modello della richiesta (`restaurant_id`, testo con `max_length`) e della risposta (`dish_id`, `quantity` ≥ 1, `reason`)
 - [ ] Assistente AI (passo 3): `routers/assistant.py`: `POST /assistant/suggest` protetto da `check_token`; legge dal DB piatti, prezzi e ingredienti del ristorante (404 se non esiste)
-- [ ] Assistente AI (passo 3): chiamata a Claude con risposta JSON a schema fisso; modello da env (`ANTHROPIC_MODEL`)
+- [ ] Assistente AI (passo 3): chiamata al modello locale tramite `LLMProvider` (sezione «AI locale») con risposta JSON a schema fisso
 - [ ] Assistente AI (passo 3): controllo della risposta: scartare i `dish_id` che non sono nel menu, `price_id` e totale presi dal DB, mai dall'AI
-- [ ] Assistente AI (passo 3): errori gestiti: senza chiave API → 503, errore o timeout di Claude → 502, senza bloccare il resto del sito
-- [ ] Assistente AI (passo 4): test `pytest` con la chiamata a Claude simulata: piatto inesistente scartato, totale corretto, 401 senza token
+- [ ] Assistente AI (passo 3): errori gestiti: senza `OLLAMA_URL` → 503, errore o timeout del modello → 502, senza bloccare il resto del sito
+- [ ] Assistente AI (passo 4): test `pytest` con `FakeLLMProvider`: piatto inesistente scartato, totale corretto, 401 senza token
 - [x] Ruoli A (Filament): migration con colonna `role` in `users`, `enum('customer','restaurateur','rider','admin')` con default `customer`
 - [x] Ruoli A (Filament): `User implements FilamentUser`, `canAccessPanel()` vero per tutti tranne `customer` (oggi in locale entra chiunque, in produzione nessuno)
 - [x] Ruoli A (Filament): comando `app:create-admin` che chiede nome, cognome, email e password e crea l'utente con `role = 'admin'`
@@ -229,6 +228,44 @@ Ultima attività: richiede il refactor completato e i test verdi.
 - [ ] Confronto prima/dopo con un piccolo carico (`uv run --with locust` o `hey`) e risultati annotati qui
 - [ ] `backend/CLAUDE.md`: struttura e regole aggiornate (async ovunque, niente chiamate bloccanti nelle rotte)
 
+## AI locale (Ollama sulla RX 9070 XT)
+Decisioni: solo modello locale (niente API a pagamento); Ollama gira su Windows, non in Docker, e il container `api` lo raggiunge su `http://host.docker.internal:11434`. Dove `OLLAMA_URL` non c'è (es. produzione su AWS senza GPU) le funzioni AI rispondono 503 e il frontend le nasconde. Regola per tutte le funzioni: l'AI sceglie o spiega, i dati (piatti, prezzi, totali, allergeni) arrivano sempre dal DB e Python scarta tutto ciò che non esiste.
+Funzioni: assistente carrello (task «Assistente AI» in Backend e Frontend), ricerca in linguaggio naturale, domande su un piatto, «Riordina come al solito».
+
+### Setup
+- [ ] Ollama su Windows; verificare che usi la GPU (`ollama ps` → 100% GPU); se non la usa, provare il backend Vulkan; alternativa LM Studio (API compatibile OpenAI)
+- [ ] Scelta del modello: confronto di 2-3 modelli da 7-14B sullo stesso set di prompt (JSON valido, piatti inventati, tempi); risultati annotati qui; modello in `OLLAMA_MODEL`
+- [ ] README: sezione «AI locale» (installazione, modello, verifica GPU, variabili)
+
+### Base Python
+- [ ] `uv add httpx` (già dev per i test) come dipendenza normale; client asincrono verso l'API di Ollama, con timeout
+- [ ] `ai/provider.py`: `LLMProvider` (`Protocol`) con `generate_json(prompt, schema: type[BaseModel]) -> BaseModel`; `OllamaProvider` (output strutturato con lo schema JSON del modello Pydantic)
+- [ ] Validazione con Pydantic; JSON non valido → un nuovo tentativo con l'errore nel prompt, poi 502
+- [ ] `get_llm` come dipendenza FastAPI: `None` se manca `OLLAMA_URL` → 503 `{"detail": "Assistente non disponibile"}`
+- [ ] `GET /ai/status` (protetta): `{"enabled": true|false}`, così il frontend sa se mostrare le funzioni
+- [ ] `tests/fakes.py`: `FakeLLMProvider` che restituisce risposte preparate; nessun test chiama il modello vero
+- [ ] Prompt in file separati (`ai/prompts/*.txt`) con i dati del DB inseriti dal codice; il testo del cliente sempre delimitato e con `max_length` (non può cambiare le regole del prompt)
+
+### Ricerca in linguaggio naturale
+Dopo «Filtri e paginazione» e «Orari di apertura».
+- [ ] `POST /ai/search` (protetta): body `{"text"}` (max 300); il modello restituisce `RestaurantFilters` (gli stessi di `/restaurants/list`) più `exclude_allergens`, `max_price`
+- [ ] Valori fuori dalle whitelist (tipi e città presi dal DB) scartati; la ricerca la fa il repository, non il modello; risposta come `/list` più i filtri usati, per mostrarli al cliente
+- [ ] Test: testo → filtri attesi (fake), filtri inventati scartati, 503 senza modello, 422 testo vuoto o troppo lungo
+- [ ] Frontend: la barra di ricerca della lista passa a `/ai/search` quando l'AI è attiva, con i filtri trovati mostrati come chip modificabili
+
+### Domande su un piatto
+- [ ] `POST /ai/dish/{id}/ask` (protetta): body `{"question"}`; il prompt contiene solo nome, descrizione, ingredienti e allergeni del piatto presi dal DB; 404 se il piatto non esiste
+- [ ] Risposta `{"answer", "allergens"}`: `allergens` presi dal DB, non dal modello; avviso fisso «verifica sempre con il ristorante»
+- [ ] Risposta in streaming (`StreamingResponse` + generatore async con i token di Ollama) come esercizio; versione non streaming per i test
+- [ ] Test: allergeni sempre dal DB anche se il fake ne inventa altri, 404, 503
+- [ ] Frontend: pulsante «Chiedi» nel dettaglio piatto, risposta che compare man mano, avviso allergeni sempre visibile
+
+### Riordina come al solito
+- [ ] `GET /ai/reorder` (protetta): dallo storico ordini del cliente (ultimi N ordini `paid`/`delivered`) propone un carrello per un ristorante aperto; piatti non più nel menu scartati, `price_id` e totale dal DB
+- [ ] Senza storico → `{"suggestion": null}` senza chiamare il modello; con un solo ordine possibile proporlo senza AI (prima la regola semplice, l'AI solo per scegliere tra più ordini)
+- [ ] Test: piatto rimosso dal menu scartato, ristorante chiuso escluso, utente senza ordini, solo gli ordini dell'utente usati
+- [ ] Frontend: card «Riordina» in cima alla lista ristoranti con pulsante «Aggiungi al carrello» (`CartContext`)
+
 ## Frontend (React)
 - [x] `[id].jsx`: leggere le info del ristorante dalla risposta di /menu (stato `props`)
 - [x] `[id].jsx`: rinominare lo stato `props` in `restaurant` (init `null`, un solo `{restaurant && ...}`)
@@ -323,8 +360,7 @@ Decisioni in `agenti.md`.
 - [x] filament/Dockerfile mancante (ricreato: php:8.4-cli + composer)
 - [x] Webhook Stripe (priorità 1): `STRIPE_WEBHOOK_SECRET` in `.env`, `.env.example` e `docker-compose.yaml`
 - [ ] CI (priorità 2): workflow GitHub Actions che esegue i test a ogni push (primo pezzo della pipeline AWS)
-- [ ] Assistente AI (passo 3): account Claude Console con poco credito e limite di spesa (l'abbonamento Pro non copre le API)
-- [ ] Assistente AI (passo 3): `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` in `.env`, `.env.example` (chiave vuota) e `docker-compose.yaml`; poi `docker compose up -d api`
+- [ ] AI locale: `OLLAMA_URL` e `OLLAMA_MODEL` in `.env`, `.env.example` (vuoti) e `docker-compose.yaml`; poi `docker compose up -d api`
 - [x] Skill `e2e-frontend`: browser visibile e pausa di 2-3 secondi dopo ogni controllo
 - [x] Ruoli A: README, sezione Avvio: `app:create-admin` al posto di `make:filament-user`
 - [ ] Deploy: `APP_DEBUG=false` nel `.env` di Laravel in produzione (oggi è `true`: le pagine di errore mostrano file e stack trace)
