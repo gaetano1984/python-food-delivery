@@ -46,7 +46,7 @@
 - [ ] Assistente AI (passo 3): `routers/assistant.py`: `POST /assistant/suggest` protetto da `check_token`; legge dal DB piatti, prezzi e ingredienti del ristorante (404 se non esiste)
 - [ ] Assistente AI (passo 3): chiamata al modello locale tramite `LLMProvider` (sezione «AI locale») con risposta JSON a schema fisso
 - [ ] Assistente AI (passo 3): controllo della risposta: scartare i `dish_id` che non sono nel menu, `price_id` e totale presi dal DB, mai dall'AI
-- [ ] Assistente AI (passo 3): errori gestiti: senza `OLLAMA_URL` → 503, errore o timeout del modello → 502, senza bloccare il resto del sito
+- [ ] Assistente AI (passo 3): errori gestiti: senza `LLM_BASE_URL` → 503, errore o timeout del modello → 502, senza bloccare il resto del sito
 - [ ] Assistente AI (passo 4): test `pytest` con `FakeLLMProvider`: piatto inesistente scartato, totale corretto, 401 senza token
 - [x] Ruoli A (Filament): migration con colonna `role` in `users`, `enum('customer','restaurateur','rider','admin')` con default `customer`
 - [x] Ruoli A (Filament): `User implements FilamentUser`, `canAccessPanel()` vero per tutti tranne `customer` (oggi in locale entra chiunque, in produzione nessuno)
@@ -228,22 +228,30 @@ Ultima attività: richiede il refactor completato e i test verdi.
 - [ ] Confronto prima/dopo con un piccolo carico (`uv run --with locust` o `hey`) e risultati annotati qui
 - [ ] `backend/CLAUDE.md`: struttura e regole aggiornate (async ovunque, niente chiamate bloccanti nelle rotte)
 
-## AI locale (Ollama sulla RX 9070 XT)
-Decisioni: solo modello locale (niente API a pagamento); Ollama gira su Windows, non in Docker, e il container `api` lo raggiunge su `http://host.docker.internal:11434`. Dove `OLLAMA_URL` non c'è (es. produzione su AWS senza GPU) le funzioni AI rispondono 503 e il frontend le nasconde. Regola per tutte le funzioni: l'AI sceglie o spiega, i dati (piatti, prezzi, totali, allergeni) arrivano sempre dal DB e Python scarta tutto ciò che non esiste.
+## AI locale (modello locale, API OpenAI-compatibile)
+Decisioni: solo modello locale (niente API a pagamento). Il backend parla l'API OpenAI-compatibile (`/v1/chat/completions`) esposta da llama.cpp, Ollama, LM Studio, vLLM e LocalAI: il motore si cambia con `LLM_BASE_URL`, senza toccare il codice.
+- Uso quotidiano: motore installato su Windows (llama.cpp o Ollama) che sfrutta la RX 9070 XT; il container `api` lo raggiunge su `http://host.docker.internal:<porta>/v1`.
+- Stack riproducibile: servizio `llm` opzionale nel compose (llama.cpp server su CPU, modello piccolo), per chi clona la repo o per provare tutto in Docker.
+- GPU dentro Docker: su Windows/WSL2 non ci sono `/dev/kfd` e `/dev/dri` (solo `/dev/dxg` con `librocdxg`, sperimentale); con Linux in dual boot l'immagine `server-rocm` con `/dev/kfd` e `/dev/dri` funziona.
+Dove `LLM_BASE_URL` non c'è (es. produzione su AWS senza GPU) le funzioni AI rispondono 503 e il frontend le nasconde. Regola per tutte le funzioni: l'AI sceglie o spiega, i dati (piatti, prezzi, totali, allergeni) arrivano sempre dal DB e Python scarta tutto ciò che non esiste.
 Funzioni: assistente carrello (task «Assistente AI» in Backend e Frontend), ricerca in linguaggio naturale, domande su un piatto, «Riordina come al solito».
 
 ### Setup
-- [ ] Ollama su Windows; verificare che usi la GPU (`ollama ps` → 100% GPU); se non la usa, provare il backend Vulkan; alternativa LM Studio (API compatibile OpenAI)
-- [ ] Scelta del modello: confronto di 2-3 modelli da 7-14B sullo stesso set di prompt (JSON valido, piatti inventati, tempi); risultati annotati qui; modello in `OLLAMA_MODEL`
-- [ ] README: sezione «AI locale» (installazione, modello, verifica GPU, variabili)
+- [ ] Motore su Windows (llama.cpp con backend Vulkan o ROCm, oppure Ollama) con la GPU in uso al 100%; annotare porta e comando di avvio
+- [ ] Scelta del modello (GGUF): confronto di 2-3 modelli da 7-14B sullo stesso set di prompt (JSON valido, piatti inventati, tempi); risultati annotati qui; nome in `LLM_MODEL`
+- [ ] `docker-compose.yaml`: servizio `llm` con `profiles: ["ai-local"]`, immagine `ghcr.io/ggml-org/llama.cpp:server` (CPU, versione fissata), volume `./models` (nel `.gitignore`), porta interna 8080; non parte con il normale `docker compose up`
+- [ ] Script o comando documentato per scaricare il modello piccolo del servizio `llm` in `./models`
+- [ ] `LLM_BASE_URL`, `LLM_MODEL` e `LLM_API_KEY` (vuota per i motori locali) in `.env`, `.env.example` e `docker-compose.yaml`; poi `docker compose up -d api`
+- [ ] README: sezione «AI locale» (motore su Windows con GPU, oppure `docker compose --profile ai-local up -d`; scelta di `LLM_BASE_URL`; verifica GPU)
 
 ### Base Python
-- [ ] `uv add httpx` (già dev per i test) come dipendenza normale; client asincrono verso l'API di Ollama, con timeout
-- [ ] `ai/provider.py`: `LLMProvider` (`Protocol`) con `generate_json(prompt, schema: type[BaseModel]) -> BaseModel`; `OllamaProvider` (output strutturato con lo schema JSON del modello Pydantic)
-- [ ] Validazione con Pydantic; JSON non valido → un nuovo tentativo con l'errore nel prompt, poi 502
-- [ ] `get_llm` come dipendenza FastAPI: `None` se manca `OLLAMA_URL` → 503 `{"detail": "Assistente non disponibile"}`
+- [ ] Client HTTP asincrono (`httpx`, dipendenza normale) verso `/v1/chat/completions`, con timeout; niente SDK legati a un motore specifico
+- [ ] `ai/provider.py`: `LLMProvider` (`Protocol`) con `generate_json(messages, schema: type[BaseModel]) -> BaseModel` e `stream(messages)`; implementazione `OpenAICompatibleProvider`
+- [ ] Output strutturato: `response_format` con lo schema JSON del modello Pydantic quando il motore lo supporta, altrimenti istruzioni nel prompt; validazione con Pydantic, un nuovo tentativo con l'errore nel prompt, poi 502
+- [ ] `get_llm` come dipendenza FastAPI: `None` se manca `LLM_BASE_URL` → 503 `{"detail": "Assistente non disponibile"}`
 - [ ] `GET /ai/status` (protetta): `{"enabled": true|false}`, così il frontend sa se mostrare le funzioni
 - [ ] `tests/fakes.py`: `FakeLLMProvider` che restituisce risposte preparate; nessun test chiama il modello vero
+- [ ] Test d'integrazione opzionale (marker `llm`, escluso di default) contro il servizio `llm` del compose: JSON valido e schema rispettato
 - [ ] Prompt in file separati (`ai/prompts/*.txt`) con i dati del DB inseriti dal codice; il testo del cliente sempre delimitato e con `max_length` (non può cambiare le regole del prompt)
 
 ### Ricerca in linguaggio naturale
@@ -256,7 +264,7 @@ Dopo «Filtri e paginazione» e «Orari di apertura».
 ### Domande su un piatto
 - [ ] `POST /ai/dish/{id}/ask` (protetta): body `{"question"}`; il prompt contiene solo nome, descrizione, ingredienti e allergeni del piatto presi dal DB; 404 se il piatto non esiste
 - [ ] Risposta `{"answer", "allergens"}`: `allergens` presi dal DB, non dal modello; avviso fisso «verifica sempre con il ristorante»
-- [ ] Risposta in streaming (`StreamingResponse` + generatore async con i token di Ollama) come esercizio; versione non streaming per i test
+- [ ] Risposta in streaming (`StreamingResponse` + generatore async con i token del modello) come esercizio; versione non streaming per i test
 - [ ] Test: allergeni sempre dal DB anche se il fake ne inventa altri, 404, 503
 - [ ] Frontend: pulsante «Chiedi» nel dettaglio piatto, risposta che compare man mano, avviso allergeni sempre visibile
 
@@ -360,7 +368,6 @@ Decisioni in `agenti.md`.
 - [x] filament/Dockerfile mancante (ricreato: php:8.4-cli + composer)
 - [x] Webhook Stripe (priorità 1): `STRIPE_WEBHOOK_SECRET` in `.env`, `.env.example` e `docker-compose.yaml`
 - [ ] CI (priorità 2): workflow GitHub Actions che esegue i test a ogni push (primo pezzo della pipeline AWS)
-- [ ] AI locale: `OLLAMA_URL` e `OLLAMA_MODEL` in `.env`, `.env.example` (vuoti) e `docker-compose.yaml`; poi `docker compose up -d api`
 - [x] Skill `e2e-frontend`: browser visibile e pausa di 2-3 secondi dopo ogni controllo
 - [x] Ruoli A: README, sezione Avvio: `app:create-admin` al posto di `make:filament-user`
 - [ ] Deploy: `APP_DEBUG=false` nel `.env` di Laravel in produzione (oggi è `true`: le pagine di errore mostrano file e stack trace)
